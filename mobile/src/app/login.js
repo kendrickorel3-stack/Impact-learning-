@@ -3,8 +3,8 @@ import { KeyboardAvoidingView, Platform, Pressable, ScrollView, Text, TextInput,
 import { Ionicons } from '@expo/vector-icons';
 import { supabase } from '../supabase';
 import { SITE } from '../config';
-import { Button } from '../components/UI';
-import { C, F, MARK } from '../theme';
+import { Button, Segments } from '../components/UI';
+import { C, F, MARK, R } from '../theme';
 
 function Field({ label, icon, right, labelRight, ...props }) {
   const [focus, setFocus] = useState(false);
@@ -14,7 +14,7 @@ function Field({ label, icon, right, labelRight, ...props }) {
         <Text style={{ fontFamily: F.semi, fontSize: 13, color: C.ink }}>{label}</Text>
         {labelRight}
       </View>
-      <View style={{ flexDirection: 'row', alignItems: 'center', backgroundColor: C.white, borderWidth: 1.5, borderColor: focus ? C.blue : C.stone, borderRadius: 3, minHeight: 52, paddingHorizontal: 12 }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', backgroundColor: C.white, borderWidth: 1.5, borderColor: focus ? C.blue : C.stone, borderRadius: R, minHeight: 52, paddingHorizontal: 12 }}>
         <Ionicons name={icon} size={20} color={focus ? C.blue : C.soft} />
         <TextInput {...props} onFocus={() => setFocus(true)} onBlur={() => setFocus(false)}
           placeholderTextColor="#7C86A3" selectionColor={C.blue}
@@ -71,17 +71,13 @@ export default function Login() {
             <Text style={{ fontFamily: F.bold, fontSize: 14, color: C.red }}>Learning Hub</Text>
           </View>
         </View>
-        <Text style={{ fontFamily: F.body, fontSize: 14, color: C.soft, marginTop: 14, lineHeight: 20 }}>
-          Languages, data, technology, laboratory and agriculture. Learn with live classes, recorded lessons and certificates.
+        <Text accessibilityRole="header" style={{ fontFamily: F.display, fontSize: 28, color: C.ink, marginTop: 28, marginBottom: 6 }}>{isLogin ? 'Welcome back' : 'Join IMPACT'}</Text>
+        <Text style={{ fontFamily: F.body, fontSize: 14, color: C.soft, lineHeight: 20 }}>
+          Languages, data, technology, laboratory and agriculture. Live classes, recorded lessons and certificates.
         </Text>
 
-        <View style={{ flexDirection: 'row', backgroundColor: C.stoneSoft, borderRadius: 3, padding: 4, marginTop: 28, marginBottom: 22 }}>
-          {[['login', 'Log in'], ['register', 'Create account']].map(([k, l]) => (
-            <Pressable key={k} onPress={() => { setMode(k); setMsg(null); }} accessibilityRole="tab" accessibilityState={{ selected: mode === k }}
-              style={{ flex: 1, minHeight: 44, alignItems: 'center', justifyContent: 'center', borderRadius: 2, backgroundColor: mode === k ? C.white : 'transparent' }}>
-              <Text style={{ fontFamily: mode === k ? F.bold : F.semi, fontSize: 14, color: mode === k ? C.blue : C.soft }}>{l}</Text>
-            </Pressable>
-          ))}
+        <View style={{ marginTop: 26, marginBottom: 20 }}>
+          <Segments value={mode} onChange={(k) => { setMode(k); setMsg(null); }} options={[['login', 'Log in'], ['register', 'Create account']]} />
         </View>
 
         {!!msg && (

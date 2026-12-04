@@ -1,17 +1,16 @@
 import { useCallback, useState } from 'react';
-import { ActivityIndicator, Alert, Linking, ScrollView, View } from 'react-native';
+import { ActivityIndicator, Alert, Linking, Pressable, ScrollView, Text, View } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Notifications from 'expo-notifications';
 import { useFocusEffect } from 'expo-router';
 import { useAuth } from '../../AuthContext';
 import { loadLive, fmt } from '../../data';
-import { Button, Card, H, Pill, T } from '../../components/UI';
-import { C } from '../../theme';
+import { Button, Card, DateBlock, H, Pill, SectionHead, T } from '../../components/UI';
+import { C, F, R } from '../../theme';
 
 const KEY = 'live_reminders';
 
-// Not in the theme yet; matches the green used for 'live' on the website.
-const LIVE_GREEN = '#1F7A5C';
 
 export default function Live() {
   const { session } = useAuth();
@@ -56,44 +55,56 @@ export default function Live() {
   const recorded = rows.filter((s) => s.status === 'ended' && s.recording_url);
 
   return (
-    <ScrollView contentContainerStyle={{ padding: 16 }}>
+    <ScrollView contentContainerStyle={{ padding: 16, paddingTop: 18, paddingBottom: 32 }}>
       <H size={26}>Live classes</H>
-      <T soft style={{ marginBottom: 14 }}>Join from here. Missed a class? Watch the recording.</T>
+      <T soft style={{ marginTop: 2, marginBottom: 14 }}>Join from here. Missed one? Watch the recording.</T>
 
       {live.length === 0 && upcoming.length === 0 && recorded.length === 0 && (
         <Card><T soft>No live classes scheduled. They will appear here as soon as one is set.</T></Card>
       )}
 
       {live.map((s) => (
-        <Card key={s.id} style={{ padding: 16 }}>
-          <Pill color={LIVE_GREEN}>HAPPENING NOW</Pill>
-          <T bold style={{ fontSize: 17, marginVertical: 4 }}>{s.title}</T>
-          {!!s.course_title && <T soft style={{ fontSize: 12, marginBottom: 12 }}>{s.course_title}</T>}
-          <Button title="Join class" onPress={() => Linking.openURL(s.meet_url)} />
+        <Card key={s.id} style={{ padding: 16, borderTopWidth: 3, borderTopColor: C.green }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+            <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: C.green, marginRight: 6 }} />
+            <Pill color={C.green}>HAPPENING NOW</Pill>
+          </View>
+          <T bold style={{ fontSize: 17, marginTop: 6, marginBottom: 2 }}>{s.title}</T>
+          {!!s.course_title && <T soft style={{ fontSize: 12, marginBottom: 14 }}>{s.course_title}</T>}
+          <Button icon="videocam" title="Join class" onPress={() => Linking.openURL(s.meet_url)} />
         </Card>
       ))}
 
+      {upcoming.length > 0 && <SectionHead title="Upcoming" />}
       {upcoming.map((s) => (
-        <Card key={s.id} style={{ padding: 16 }}>
-          <Pill color={C.red}>UPCOMING</Pill>
-          <T bold style={{ fontSize: 17, marginVertical: 4 }}>{s.title}</T>
-          <T soft style={{ fontSize: 12, marginBottom: 12 }}>
-            {s.course_title ? s.course_title + ' · ' : ''}{s.scheduled_at ? fmt(s.scheduled_at) : 'Time to be confirmed'}
-          </T>
-          {/* No join link until the class actually starts — a link
-              handed out early is a link shared early. */}
-          <T soft style={{ fontSize: 12, marginBottom: 10 }}>The Join button appears here when the class starts.</T>
-          <Button kind="ghost" title={rem[s.id] ? 'Reminder set (tap to cancel)' : 'Remind me 15 minutes before'} onPress={() => toggle(s)} />
+        <Card key={s.id} style={{ flexDirection: 'row' }}>
+          {s.scheduled_at ? <DateBlock iso={s.scheduled_at} withTime /> : null}
+          <View style={{ flex: 1 }}>
+            <T bold style={{ fontSize: 15 }}>{s.title}</T>
+            <T soft style={{ fontSize: 12, marginTop: 2, marginBottom: 10 }}>{s.course_title || ''}{s.scheduled_at ? '' : (s.course_title ? ' · ' : '') + 'Time to be confirmed'}</T>
+            {/* No join link until the class actually starts: a link handed out early is a link shared early. */}
+            <Pressable onPress={() => toggle(s)} accessibilityRole="button"
+              style={{ alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', minHeight: 40, paddingHorizontal: 12, borderRadius: R, borderWidth: 1, borderColor: rem[s.id] ? C.blueSoft : C.blue, backgroundColor: rem[s.id] ? C.blueSoft : C.white }}>
+              <Ionicons name={rem[s.id] ? 'notifications' : 'notifications-outline'} size={14} color={rem[s.id] ? C.blueDeep : C.blue} style={{ marginRight: 6 }} />
+              <Text style={{ fontFamily: F.bold, fontSize: 13, color: rem[s.id] ? C.blueDeep : C.blue }}>{rem[s.id] ? 'Reminder set' : 'Remind me 15 min before'}</Text>
+            </Pressable>
+          </View>
         </Card>
       ))}
 
-      {recorded.length > 0 && <H size={17} style={{ marginVertical: 10 }}>Recordings</H>}
+      {recorded.length > 0 && <SectionHead title="Recordings" />}
       {recorded.map((s) => (
-        <Card key={s.id}>
-          <T bold>{s.title}</T>
-          <T soft style={{ fontSize: 12, marginBottom: 10 }}>{s.scheduled_at ? fmt(s.scheduled_at) : ''}</T>
-          <Button kind="ghost" title="Watch recording" onPress={() => Linking.openURL(s.recording_url)} />
-        </Card>
+        <Pressable key={s.id} onPress={() => Linking.openURL(s.recording_url)} accessibilityRole="button" accessibilityLabel={`Watch recording: ${s.title}`}>
+          <Card style={{ flexDirection: 'row', alignItems: 'center', padding: 10 }}>
+            <View style={{ width: 72, height: 48, borderRadius: R, backgroundColor: C.ink, alignItems: 'center', justifyContent: 'center', marginRight: 12 }}>
+              <Ionicons name="play" size={18} color={C.white} />
+            </View>
+            <View style={{ flex: 1 }}>
+              <T bold>{s.title}</T>
+              <T soft style={{ fontSize: 12 }}>{s.scheduled_at ? fmt(s.scheduled_at) : 'Recording'}</T>
+            </View>
+          </Card>
+        </Pressable>
       ))}
     </ScrollView>
   );

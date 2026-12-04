@@ -1,7 +1,7 @@
 import { Image, Pressable, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { fmtPrice } from '../data';
-import { C, F } from '../theme';
+import { C, F, R } from '../theme';
 
 const TINT = { language: '#A6472E', data: '#3454D1', tech: '#1855D6', lab: '#0E8A7D', agri: '#4C8C1F' };
 export const tintFor = (slug = '') => {
@@ -34,8 +34,8 @@ export const Rating = ({ course }) => course.rating ? (
 
 export default function CourseCard({ course, onPress, width = 220 }) {
   return (
-    <Pressable onPress={onPress} accessibilityRole="button" style={{ width, backgroundColor: C.white, borderWidth: 1, borderColor: C.stone, borderRadius: 3, marginRight: 12, overflow: 'hidden' }}>
-      <View style={{ borderTopWidth: 3, borderTopColor: tintFor(course.category_slug) }}><Thumb course={course} height={width * 0.56} /></View>
+    <Pressable onPress={onPress} accessibilityRole="button" style={{ width, backgroundColor: C.white, borderWidth: 1, borderColor: C.stone, borderRadius: R, marginRight: 12, overflow: 'hidden' }}>
+      <Thumb course={course} height={Math.round(width * 0.52)} />
       <View style={{ padding: 12 }}>
         <Text style={{ fontFamily: F.bold, fontSize: 11, color: C.soft, letterSpacing: 0.4 }}>{(course.level || 'COURSE').toUpperCase()}</Text>
         <Text numberOfLines={2} style={{ fontFamily: F.semi, fontSize: 15, color: C.ink, marginVertical: 4, minHeight: 40 }}>{course.title}</Text>

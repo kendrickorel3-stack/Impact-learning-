@@ -25,7 +25,7 @@ export async function loadMyCourses(userId) {
     const classHub = c.category_slug === 'languages' || !!c.access_days || t === 0;
     const q = encodeURIComponent(c.slug);
     return {
-      course: c, expired, daysLeft, pct: t ? Math.round((d / t) * 100) : 0,
+      course: c, expired, daysLeft, done: d, total: t, pct: t ? Math.round((d / t) * 100) : 0,
       path: expired ? `/course.html?slug=${q}` : classHub ? `/class.html?course=${q}` : `/learn.html?course=${q}`,
       cta: expired ? 'Renew' : d ? 'Continue' : 'Start',
     };

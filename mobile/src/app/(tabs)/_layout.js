@@ -11,7 +11,7 @@ export default function TabsLayout() {
       header: () => <AppHeader />,
       sceneStyle: { backgroundColor: C.paper },
       tabBarActiveTintColor: C.blue, tabBarInactiveTintColor: C.soft,
-      tabBarStyle: { backgroundColor: C.white, borderTopColor: C.stone, height: 64, paddingBottom: 8, paddingTop: 6 },
+      tabBarStyle: { backgroundColor: C.white, borderTopColor: C.stone, height: 66, paddingBottom: 8, paddingTop: 6 },
       tabBarLabelStyle: { fontFamily: F.semi, fontSize: 12 },
     }}>
       <Tabs.Screen name="index" options={tab('Home', 'home-outline')} />

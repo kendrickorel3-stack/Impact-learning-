@@ -29,5 +29,10 @@ export async function loadSpeakStats(uid, language) {
   let streak = 0;
   while (set.has(lagos(cur))) { streak += 1; cur = new Date(cur.getTime() - 86400000); }
   const scores = (t.data || []).map((x) => x.score).filter((s) => s != null);
-  return { todaySecs, streak, avg: scores.length ? Math.round(scores.reduce((a, b) => a + b, 0) / scores.length) : null, fix: m.count || 0 };
+  // Last 7 days, oldest first, for the streak dots.
+  const week = Array.from({ length: 7 }, (_, i) => {
+    const d = new Date(Date.now() - (6 - i) * 86400000);
+    return { key: lagos(d), label: d.toLocaleDateString('en-GB', { weekday: 'narrow', timeZone: 'Africa/Lagos' }), done: set.has(lagos(d)) };
+  });
+  return { todaySecs, streak, week, avg: scores.length ? Math.round(scores.reduce((a, b) => a + b, 0) / scores.length) : null, fix: m.count || 0 };
 }
