@@ -1,0 +1,73 @@
+import { supabase } from './supabase';
+
+// Enrolled courses with progress and access state (same logic as the website).
+export async function loadMyCourses(userId) {
+  const { data: enr, error } = await supabase.from('enrollments')
+    .select('course_id, status, expires_at, courses (id, slug, title, category_slug, access_days, level, instructor_name)')
+    .eq('learner_id', userId).eq('status', 'active');
+  if (error || !enr?.length) return [];
+  const ids = enr.map((e) => e.course_id);
+  const [{ data: lessons }, { data: progress }] = await Promise.all([
+    supabase.from('lessons').select('id, course_id').in('course_id', ids),
+    supabase.from('lesson_progress').select('lesson_id').eq('learner_id', userId),
+  ]);
+  const done = new Set((progress || []).map((p) => p.lesson_id));
+  const total = {}, got = {};
+  (lessons || []).forEach((l) => {
+    total[l.course_id] = (total[l.course_id] || 0) + 1;
+    if (done.has(l.id)) got[l.course_id] = (got[l.course_id] || 0) + 1;
+  });
+  const now = Date.now();
+  return enr.filter((e) => e.courses).map((e) => {
+    const c = e.courses, t = total[e.course_id] || 0, d = got[e.course_id] || 0;
+    const expired = !!e.expires_at && new Date(e.expires_at).getTime() < now;
+    const daysLeft = e.expires_at ? Math.ceil((new Date(e.expires_at).getTime() - now) / 86400000) : null;
+    const classHub = c.category_slug === 'languages' || !!c.access_days || t === 0;
+    const q = encodeURIComponent(c.slug);
+    return {
+      course: c, expired, daysLeft, pct: t ? Math.round((d / t) * 100) : 0,
+      path: expired ? `/course.html?slug=${q}` : classHub ? `/class.html?course=${q}` : `/learn.html?course=${q}`,
+      cta: expired ? 'Renew' : d ? 'Continue' : 'Start',
+    };
+  });
+}
+
+// Live classes for the learner's courses. Live classes are app-only.
+export async function loadLive() {
+  // Entitlement is decided in the database by my_live_classes():
+  // an active paid enrolment on the course, or an open session. It
+  // also withholds meet_url until a class is actually live, so a
+  // join link cannot leak ahead of time.
+  const { data, error } = await supabase.rpc('my_live_classes');
+  if (error) return [];
+  return data || [];
+}
+
+export const fmt = (iso) => new Date(iso).toLocaleString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
+
+export const fmtPrice = (p) => (Number(p) > 0 ? '\u20A6' + Number(p).toLocaleString('en-US') : 'Free');
+
+// Published courses with average rating (for Home).
+export async function loadCatalog() {
+  const { data } = await supabase.from('courses')
+    .select('id, slug, title, summary, category_slug, instructor_name, level, price, thumbnail_url')
+    .eq('status', 'published').order('created_at', { ascending: false }).limit(40);
+  const list = data || [];
+  if (!list.length) return [];
+  const { data: rv } = await supabase.from('reviews').select('course_id, rating').in('course_id', list.map((c) => c.id));
+  const agg = {};
+  (rv || []).forEach((r) => { const a = agg[r.course_id] || (agg[r.course_id] = { s: 0, n: 0 }); a.s += r.rating; a.n += 1; });
+  return list.map((c) => ({ ...c, rating: agg[c.id] ? Math.round((agg[c.id].s / agg[c.id].n) * 10) / 10 : null, ratingCount: agg[c.id]?.n || 0 }));
+}
+
+// One live announcement from Prof. Brilliant (table app_announcements; returns null if it does not exist yet).
+export async function loadAnnouncement() {
+  const { data, error } = await supabase.from('app_announcements').select('*').eq('active', true).order('created_at', { ascending: false }).limit(1);
+  return error ? null : (data?.[0] || null);
+}
+
+export async function loadStats(uid) {
+  const n = (t, extra) => { let q = supabase.from(t).select('id', { count: 'exact', head: true }).eq('learner_id', uid); if (extra) q = extra(q); return q.then((r) => r.count || 0); };
+  const [courses, lessons, certs] = await Promise.all([n('enrollments', (q) => q.eq('status', 'active')), n('lesson_progress'), n('certificates')]);
+  return { courses, lessons, certs };
+}
