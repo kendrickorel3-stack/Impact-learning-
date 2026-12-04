@@ -5,28 +5,27 @@ Monorepo for the IMPACT Learning Hub clients.
 | Folder | What | Status |
 |---|---|---|
 | `mobile/` | Android/iOS app (Expo SDK 58, Expo Router, Supabase) | Live, being refurbished |
-| `desktop/` | PC version: a new design built for large screens, not a stretched phone UI | Planned |
+| `desktop/` | PC web app: a new design built for large screens (Vite, React, Supabase) | Built |
 
 Backend: Supabase (shared with impactlearningworld.com). Only the public anon key lives in the client.
 
-## Termux workflow
+## Cloud builds (GitHub Actions)
 
-First time (reuses the node_modules already installed in ~/impact-app, so only the changed packages download):
+| Workflow | Runs when | Result |
+|---|---|---|
+| Desktop (PC) build | `desktop/` changes | Builds the PC app and publishes it to GitHub Pages |
+| Mobile APK (EAS) | `mobile/` changes | Starts an Android build on Expo (needs the `EXPO_TOKEN` secret) |
+
+## Termux
+
+First time:
 ```bash
 pkg install -y git nodejs-lts
 cd ~ && git clone -b claude/impact-hub-terminal-setup-ugkatn https://github.com/kendrickorel3-stack/Impact-learning-.git impact-world
-cp -r ~/impact-app/node_modules ~/impact-world/mobile/
-cd ~/impact-world/mobile && npm install --no-audit --no-fund
-```
-On a phone, use `npm install`, not `npm ci`: `npm ci` deletes node_modules and downloads everything again.
-
-Get the latest from GitHub:
-```bash
-cd ~/impact-world && git fetch origin && git checkout claude/impact-hub-terminal-setup-ugkatn && git pull
-cd mobile && npm install --no-audit --no-fund   # only when package-lock.json changed
+cd impact-world && ./sync.sh
 ```
 
-Build an APK (cloud build on EAS, not on the phone):
+Every time after (pulls and installs only changed packages):
 ```bash
-cd ~/impact-world/mobile && npx eas-cli@latest build -p android --profile preview
+~/impact-world/sync.sh
 ```
