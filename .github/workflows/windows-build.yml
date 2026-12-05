@@ -1,0 +1,76 @@
+name: Windows installer
+
+# Builds the IMPACT Learning Hub setup wizard (.exe) on a Windows machine in the cloud.
+# Each new version (desktop/package.json "version") is published as a GitHub Release, which is where
+# the download link points and where installed PCs check for automatic updates.
+# Pushing again with the same version only rebuilds (the installer is kept under the run's Artifacts).
+on:
+  push:
+    branches: [main, 'claude/**']
+    paths: ['desktop/**', '.github/workflows/windows-build.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: windows-build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  installer:
+    runs-on: windows-latest
+    timeout-minutes: 40
+    defaults:
+      run:
+        working-directory: desktop
+        shell: bash
+    env:
+      CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: desktop/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci --no-audit --no-fund
+
+      - name: Build app
+        run: npx vite build
+
+      - name: Is this a new version?
+        id: ver
+        run: |
+          V=$(node -p "require('./package.json').version")
+          echo "version=$V" >> "$GITHUB_OUTPUT"
+          if gh release view "v$V" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1; then echo "new=false" >> "$GITHUB_OUTPUT"; else echo "new=true" >> "$GITHUB_OUTPUT"; fi
+
+      - name: Build installer
+        if: steps.ver.outputs.new != 'true'
+        run: npx electron-builder --win nsis --x64 --publish never
+
+      # electron-builder uploads several files at once and they race to create the release, so make it first
+      - name: Create the release
+        if: steps.ver.outputs.new == 'true'
+        run: |
+          V=${{ steps.ver.outputs.version }}
+          gh release create "v$V" -R "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+            --title "IMPACT Learning Hub $V for Windows" \
+            --notes "Download **IMPACT-Setup-$V.exe** below and run it. Installed PCs update themselves."
+
+      - name: Build installer and publish
+        if: steps.ver.outputs.new == 'true'
+        run: npx electron-builder --win nsis --x64 --publish always
+
+      - name: Keep the installer with this run
+        uses: actions/upload-artifact@v4
+        with:
+          name: IMPACT-Setup-${{ steps.ver.outputs.version }}
+          path: desktop/release/*.exe
+          if-no-files-found: error
+          retention-days: 14

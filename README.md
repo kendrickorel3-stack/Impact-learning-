@@ -5,7 +5,7 @@ Monorepo for the IMPACT Learning Hub clients.
 | Folder | What | Status |
 |---|---|---|
 | `mobile/` | Android/iOS app (Expo SDK 58, Expo Router, Supabase) | Live, being refurbished |
-| `desktop/` | PC web app: a new design built for large screens (Vite, React, Supabase) | Built |
+| `desktop/` | Windows app with a setup-wizard installer: its own large-screen design (Electron, React, Supabase) | Built |
 
 Backend: Supabase (shared with impactlearningworld.com). Only the public anon key lives in the client.
 
@@ -13,8 +13,10 @@ Backend: Supabase (shared with impactlearningworld.com). Only the public anon ke
 
 | Workflow | Runs when | Result |
 |---|---|---|
-| Desktop (PC) build | `desktop/` changes | Builds the PC app and publishes it to GitHub Pages |
+| Windows installer | `desktop/` changes | Builds `IMPACT-Setup-<version>.exe` on Windows; a new version in `desktop/package.json` becomes a GitHub Release, and installed PCs auto-update from it |
 | Mobile APK (EAS) | `mobile/` changes | Starts an Android build on Expo (needs the `EXPO_TOKEN` secret) |
+
+PC download: https://github.com/kendrickorel3-stack/Impact-learning-/releases/latest
 
 ## Termux
 

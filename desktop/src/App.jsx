@@ -1,4 +1,4 @@
-import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
+import { BrowserRouter, HashRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { AuthProvider, useAuth } from './lib/auth';
 import { Loading } from './components/Shell';
 import Login from './pages/Login';
@@ -25,6 +25,12 @@ function Gate() {
   );
 }
 
+// The installed Windows app runs from file://, where only hash URLs work.
+const DESKTOP = typeof window !== 'undefined' && (window.impact?.isDesktop || window.location.protocol === 'file:');
+
 export default function App() {
-  return <AuthProvider><BrowserRouter basename={import.meta.env.BASE_URL.replace(/\/$/, '')}><Gate /></BrowserRouter></AuthProvider>;
+  const router = DESKTOP
+    ? <HashRouter><Gate /></HashRouter>
+    : <BrowserRouter basename={import.meta.env.BASE_URL.replace(/\/$/, '').replace(/^\.$/, '')}><Gate /></BrowserRouter>;
+  return <AuthProvider>{router}</AuthProvider>;
 }

@@ -64,7 +64,8 @@ export async function markMastered(uid, language, word) {
 }
 
 // One-shot browser speech recognition (Chrome, Edge). Resolves with the final text ('' if nothing heard).
-export function speechSupported() { return typeof window !== 'undefined' && !!(window.SpeechRecognition || window.webkitSpeechRecognition); }
+// Chrome's speech service is not available inside the Windows app (Electron), so there the learner types.
+export function speechSupported() { return typeof window !== 'undefined' && !window.impact?.isDesktop && !!(window.SpeechRecognition || window.webkitSpeechRecognition); }
 export function listenOnce(lang, onPartial) {
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
   const r = new SR();

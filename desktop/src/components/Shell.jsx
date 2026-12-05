@@ -1,4 +1,5 @@
-import { NavLink, useNavigate } from 'react-router-dom';
+import { useEffect, useState } from 'react';
+import { NavLink } from 'react-router-dom';
 import { useAuth } from '../lib/auth';
 import { supabase } from '../lib/supabase';
 import { siteUrl } from '../lib/data';
@@ -20,7 +21,6 @@ export function Brand() {
 
 export default function Shell({ title, sub, children, search, onSearch }) {
   const { profile, firstName } = useAuth();
-  const nav = useNavigate();
   const role = profile?.role;
   return (
     <div className="shell">
@@ -55,6 +55,7 @@ export default function Shell({ title, sub, children, search, onSearch }) {
             </button>
           </div>
         </header>
+        <UpdateBar />
         {children}
       </div>
     </div>
@@ -65,3 +66,21 @@ export const Loading = () => <div className="center"><div className="spin" role=
 export const Tile = ({ course, size = 64, font = 30, style }) => (
   <div className="tile" style={{ width: size, height: size, borderRadius: 'var(--r)', background: course.tint, fontSize: font, flexShrink: 0, ...style }}>{(course.title || '?')[0]}</div>
 );
+
+// Windows app only: tells the learner a new version is downloaded and can be installed now.
+function UpdateBar() {
+  const [u, setU] = useState(null);
+  useEffect(() => {
+    const api = window.impact;
+    if (!api) return undefined;
+    api.updateStatus().then(setU).catch(() => {});
+    return api.onUpdate(setU);
+  }, []);
+  if (u?.state !== 'ready') return null;
+  return (
+    <div className="card row" role="status" style={{ margin: '0 0 16px', padding: '10px 14px', gap: 12, alignItems: 'center' }}>
+      <b>Version {u.version} is ready.</b><span className="muted">It installs when you close the app.</span>
+      <button className="btn" style={{ marginLeft: 'auto' }} onClick={() => window.impact.installUpdate()}>Restart now</button>
+    </div>
+  );
+}

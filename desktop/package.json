@@ -6,17 +6,74 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "app": "vite build && electron .",
+    "dist:win": "vite build && electron-builder --win nsis --x64 --publish never"
   },
-  "dependencies": {
+  "devDependencies": {
     "@supabase/supabase-js": "^2.120.0",
+    "@vitejs/plugin-react": "^6.3.1",
+    "electron": "^45.2.3",
+    "electron-builder": "^26.18.0",
     "hls.js": "^1.7.4",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
-    "react-router-dom": "^7.18.7"
-  },
-  "devDependencies": {
-    "@vitejs/plugin-react": "^6.3.1",
+    "react-router-dom": "^7.18.7",
     "vite": "^8.4.1"
+  },
+  "productName": "IMPACT Learning Hub",
+  "description": "IMPACT Learning Hub for Windows",
+  "author": "IMPACT Learning World",
+  "main": "electron/main.cjs",
+  "dependencies": {
+    "electron-updater": "^6.8.11"
+  },
+  "build": {
+    "appId": "com.impactlearninghub.desktop",
+    "productName": "IMPACT Learning Hub",
+    "copyright": "© IMPACT Learning World",
+    "directories": {
+      "output": "release",
+      "buildResources": "build"
+    },
+    "files": [
+      "dist/**/*",
+      "electron/**/*",
+      "build/icon.png",
+      "package.json"
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "build/icon.ico",
+      "artifactName": "IMPACT-Setup-${version}.${ext}"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "IMPACT Learning Hub",
+      "installerIcon": "build/icon.ico",
+      "uninstallerIcon": "build/icon.ico",
+      "uninstallDisplayName": "IMPACT Learning Hub",
+      "runAfterFinish": true,
+      "deleteAppDataOnUninstall": false
+    },
+    "publish": [
+      {
+        "provider": "github",
+        "owner": "kendrickorel3-stack",
+        "repo": "Impact-learning-",
+        "releaseType": "release"
+      }
+    ]
   }
 }
