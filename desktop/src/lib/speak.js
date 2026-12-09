@@ -9,7 +9,7 @@ export const DAILY_GOAL = 600;
 
 export function speakCourses(mine) {
   return (mine || []).filter((m) => !m.expired && m.course.category_slug === 'languages').map((m) => ({
-    course_id: m.course.id, title: m.course.title, language: m.course.title.split(':')[0].trim(), level: m.course.level || 'Beginner',
+    course_id: m.course.id, title: m.course.title, language: langKey(m.course.language || m.course.title.split(':')[0].trim()), level: m.course.level || 'Beginner', cefr: m.course.cefr || null,
   }));
 }
 
@@ -78,4 +78,58 @@ export function listenOnce(lang, onPartial) {
   });
   r.start();
   return { done, stop: () => r.stop() };
+}
+
+// Course titles say "Isoko"; the speaking coach and its scenarios use "Isoko/Urhobo".
+function langKey(l) { return l === 'Isoko' || l === 'Urhobo' ? 'Isoko/Urhobo' : l; }
+
+// ---------- Windows app microphone: record, then the speaking coach turns it into text ----------
+export function recorderSupported() {
+  return typeof window !== 'undefined' && !!window.impact?.isDesktop && !!navigator.mediaDevices?.getUserMedia && typeof window.MediaRecorder !== 'undefined';
+}
+
+const MAX_RECORD_MS = 45000;
+
+// Same shape as listenOnce: { done: Promise<text>, stop() }. Stops by itself after 45 seconds.
+export function recordOnce(courseId) {
+  let recorder = null, timer = null, stopped = false;
+  const stop = () => { stopped = true; clearTimeout(timer); if (recorder?.state === 'recording') recorder.stop(); };
+  const done = (async () => {
+    let stream;
+    try { stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } }); }
+    catch { throw new Error('Allow IMPACT to use your microphone: Windows Settings → Privacy & security → Microphone.'); }
+    const type = MediaRecorder.isTypeSupported('audio/webm;codecs=opus') ? 'audio/webm;codecs=opus' : '';
+    recorder = new MediaRecorder(stream, type ? { mimeType: type } : undefined);
+    const chunks = [];
+    recorder.ondataavailable = (e) => { if (e.data.size) chunks.push(e.data); };
+    const ended = new Promise((resolve) => { recorder.onstop = resolve; });
+    recorder.start();
+    if (stopped) recorder.stop();
+    timer = setTimeout(stop, MAX_RECORD_MS);
+    await ended;
+    stream.getTracks().forEach((t) => t.stop());
+    const blob = new Blob(chunks, { type: 'audio/webm' });
+    if (blob.size < 2000) return '';
+    const fd = new FormData();
+    fd.append('action', 'transcribe');
+    fd.append('course_id', courseId);
+    fd.append('file', blob, 'speech.webm');
+    const r = await coachForm(fd);
+    return r.no_speech ? '' : String(r.text || '').trim();
+  })();
+  return { done, stop };
+}
+
+async function coachForm(fd) {
+  const { data } = await supabase.auth.getSession();
+  let res;
+  try {
+    res = await fetch(`${SUPABASE_URL}/functions/v1/speaking-coach`, {
+      method: 'POST', headers: { Authorization: `Bearer ${data.session?.access_token}`, apikey: SUPABASE_ANON_KEY }, body: fd,
+    });
+  } catch { throw new Error('No connection. Check your internet and try again.'); }
+  let json = {};
+  try { json = await res.json(); } catch { /* not json */ }
+  if (!res.ok) { const e = new Error(json.error || 'Something went wrong. Please try again.'); e.limit = !!json.limit; throw e; }
+  return json;
 }

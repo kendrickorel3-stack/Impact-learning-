@@ -1,11 +1,11 @@
 import { useCallback, useState } from 'react';
-import { ActivityIndicator, FlatList, Text, View } from 'react-native';
+import { ActivityIndicator, FlatList, ScrollView, Text, View } from 'react-native';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useAuth } from '../../AuthContext';
-import { loadMyCourses } from '../../data';
+import { BOOKS, LESSONS_PER_BOOK, MODULES_PER_BOOK, fmtPrice, loadLanguagePrograms, loadMyCourses } from '../../data';
 import WebPage from '../../components/WebPage';
 import { tintFor } from '../../components/CourseCard';
-import { Bar, Button, Card, H, Pill, Segments, T } from '../../components/UI';
+import { Bar, Button, Card, Chip, H, Pill, Segments, T } from '../../components/UI';
 import { C, F, R } from '../../theme';
 
 function flagFor(m) {
@@ -43,6 +43,72 @@ function CourseRow({ m, onOpen }) {
   );
 }
 
+const BOOK_STATE = {
+  owned: [C.green, 'YOURS'],
+  expired: [C.red, 'ACCESS ENDED'],
+  locked: [C.blue, 'LOCKED'],
+  soon: [C.soft, 'COMING SOON'],
+};
+
+// One book (level) of a language: owned books open, locked books go to payment for that level only.
+function BookCard({ b, onOpen }) {
+  const [color, label] = BOOK_STATE[b.state];
+  const price = b.course ? fmtPrice(b.course.price) : null;
+  return (
+    <Card style={{ opacity: b.state === 'soon' ? 0.6 : 1 }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+        <View style={{ width: 52, height: 52, borderRadius: R, backgroundColor: b.state === 'owned' ? C.blue : C.blueSoft, alignItems: 'center', justifyContent: 'center', marginRight: 12 }}>
+          <Text style={{ fontFamily: F.display, fontSize: 20, color: b.state === 'owned' ? '#fff' : C.blueDeep }}>{b.cefr}</Text>
+        </View>
+        <View style={{ flex: 1 }}>
+          <Pill color={color}>{label}</Pill>
+          <T bold style={{ fontSize: 16, marginTop: 2 }}>{b.title}</T>
+          <T soft style={{ fontSize: 12 }}>{b.book} · {MODULES_PER_BOOK} modules · {LESSONS_PER_BOOK} lessons</T>
+        </View>
+      </View>
+      {b.state === 'owned' && (
+        <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 12 }}>
+          <View style={{ flex: 1, marginRight: 10 }}><Bar pct={b.pct} /></View>
+          <T soft bold style={{ fontSize: 12 }}>{b.pct}%</T>
+        </View>
+      )}
+      {b.state !== 'soon' && (
+        <Button style={{ marginTop: 12 }} kind={b.state === 'owned' ? 'ghost' : b.state === 'expired' ? 'primary' : 'amber'}
+          title={b.state === 'owned' ? (b.pct ? 'Continue' : 'Start') : b.state === 'expired' ? 'Renew this level' : `Unlock this level · ${price}`}
+          onPress={() => onOpen(b)} />
+      )}
+    </Card>
+  );
+}
+
+function Languages({ mine, onOpen }) {
+  const [list, setList] = useState(null);
+  const [pick, setPick] = useState(null);
+  useFocusEffect(useCallback(() => { loadLanguagePrograms(mine).then((l) => { setList(l); setPick((p) => p || l.find((x) => x.owned)?.language || l[0]?.language || null); }); }, [mine]));
+  if (!list) return <View style={{ padding: 32 }}><ActivityIndicator color={C.blue} /></View>;
+  if (!list.length) return <View style={{ paddingHorizontal: 16 }}><Card><T bold>Language courses are on the way</T><T soft style={{ marginTop: 6 }}>Each language will have six books, from Beginner (A1) to Proficient (C2).</T></Card></View>;
+  const lang = list.find((l) => l.language === pick) || list[0];
+  return (
+    <ScrollView contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 24 }}>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', marginBottom: 6 }}>
+        {list.map((l) => <Chip key={l.language} label={l.owned ? `${l.language} · ${l.owned}/6` : l.language} active={l.language === lang.language} onPress={() => setPick(l.language)} />)}
+      </View>
+      <Card bg={C.ink} style={{ marginBottom: 12 }}>
+        <Text style={{ fontFamily: F.display, fontSize: 22, color: '#fff' }}>{lang.language} programme</Text>
+        <Text style={{ fontFamily: F.body, fontSize: 13, color: C.mutedOnDark, marginTop: 4 }}>
+          6 books · {6 * MODULES_PER_BOOK} modules · {(6 * LESSONS_PER_BOOK).toLocaleString('en-US')} lessons. Pay for one level at a time.
+        </Text>
+        <View style={{ flexDirection: 'row', marginTop: 12 }}>
+          {lang.books.map((b) => (
+            <View key={b.cefr} style={{ flex: 1, height: 6, marginRight: b.cefr === 'C2' ? 0 : 4, borderRadius: 3, backgroundColor: b.state === 'owned' ? C.amber : 'rgba(255,255,255,0.18)' }} />
+          ))}
+        </View>
+      </Card>
+      {lang.books.map((b) => <BookCard key={b.cefr} b={b} onOpen={onOpen} />)}
+    </ScrollView>
+  );
+}
+
 export default function Learn() {
   const { session } = useAuth();
   const router = useRouter();
@@ -55,10 +121,12 @@ export default function Learn() {
   const head = (
     <View style={{ padding: 16, paddingTop: 18, paddingBottom: 8 }}>
       <H size={26} style={{ marginBottom: 12 }}>My learning</H>
-      <Segments value={seg} onChange={setSeg} options={[['courses', 'My courses'], ['library', 'Library']]} />
+      <Segments value={seg} onChange={setSeg} options={[['courses', 'My courses'], ['languages', 'Languages'], ['library', 'Library']]} />
     </View>
   );
 
+  const openBook = (b) => router.push({ pathname: '/web', params: { path: b.path, title: `${b.cefr} · ${b.title}` } });
+  if (seg === 'languages') return <View style={{ flex: 1 }}>{head}{list ? <Languages mine={list} onOpen={openBook} /> : <ActivityIndicator color={C.blue} />}</View>;
   if (seg === 'library') return <View style={{ flex: 1 }}>{head}<WebPage path="/library.html" /></View>;
   if (!list) return <View style={{ flex: 1 }}>{head}<View style={{ flex: 1, justifyContent: 'center' }}><ActivityIndicator color={C.blue} /></View></View>;
 

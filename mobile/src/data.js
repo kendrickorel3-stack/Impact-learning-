@@ -3,7 +3,7 @@ import { supabase } from './supabase';
 // Enrolled courses with progress and access state (same logic as the website).
 export async function loadMyCourses(userId) {
   const { data: enr, error } = await supabase.from('enrollments')
-    .select('course_id, status, expires_at, courses (id, slug, title, category_slug, access_days, level, instructor_name)')
+    .select('course_id, status, expires_at, courses (id, slug, title, category_slug, access_days, level, instructor_name, language, cefr)')
     .eq('learner_id', userId).eq('status', 'active');
   if (error || !enr?.length) return [];
   const ids = enr.map((e) => e.course_id);
@@ -70,4 +70,42 @@ export async function loadStats(uid) {
   const n = (t, extra) => { let q = supabase.from(t).select('id', { count: 'exact', head: true }).eq('learner_id', uid); if (extra) q = extra(q); return q.then((r) => r.count || 0); };
   const [courses, lessons, certs] = await Promise.all([n('enrollments', (q) => q.eq('status', 'active')), n('lesson_progress'), n('certificates')]);
   return { courses, lessons, certs };
+}
+
+// ---------- Language programme: each language has 6 books (CEFR A1–C2), each paid for separately ----------
+export const BOOKS = [
+  { cefr: 'A1', book: 'Book One', name: 'Beginner' },
+  { cefr: 'A2', book: 'Book Two', name: 'Elementary' },
+  { cefr: 'B1', book: 'Book Three', name: 'Intermediate' },
+  { cefr: 'B2', book: 'Book Four', name: 'Upper-Intermediate' },
+  { cefr: 'C1', book: 'Book Five', name: 'Advanced' },
+  { cefr: 'C2', book: 'Book Six', name: 'Proficient' },
+];
+export const MODULES_PER_BOOK = 30;
+export const LESSONS_PER_BOOK = 300;
+
+// Every language with its 6 books. A book not yet published shows as "coming soon".
+// `mine` is the result of loadMyCourses, so owned books carry progress and the right link.
+export async function loadLanguagePrograms(mine = []) {
+  const { data } = await supabase.from('courses')
+    .select('id, slug, title, summary, language, cefr, price, access_days')
+    .eq('status', 'published').not('language', 'is', null).not('cefr', 'is', null);
+  const owned = new Map((mine || []).map((m) => [m.course.id, m]));
+  const by = {};
+  (data || []).forEach((c) => { (by[c.language] ||= {})[c.cefr] = c; });
+  // languages that have at least one published book, in a stable order
+  return Object.keys(by).sort().map((language) => {
+    const books = BOOKS.map((b) => {
+      const c = by[language][b.cefr];
+      const m = c ? owned.get(c.id) : null;
+      const q = c ? encodeURIComponent(c.slug) : '';
+      return {
+        ...b, language, title: `${b.name} ${language}`, course: c || null,
+        state: !c ? 'soon' : m ? (m.expired ? 'expired' : 'owned') : 'locked',
+        pct: m?.pct || 0,
+        path: !c ? null : m && !m.expired ? m.path : `/course.html?slug=${q}`,
+      };
+    });
+    return { language, books, owned: books.filter((b) => b.state === 'owned').length, live: books.filter((b) => b.course).length };
+  });
 }

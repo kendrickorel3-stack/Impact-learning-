@@ -8,7 +8,7 @@ export const DAILY_GOAL = 600; // seconds shown as the daily goal
 // Language courses the learner has paid for and can still use.
 export function speakCourses(mine) {
   return (mine || []).filter((m) => !m.expired && m.course.category_slug === 'languages').map((m) => ({
-    course_id: m.course.id, title: m.course.title, language: m.course.title.split(':')[0].trim(), level: m.course.level || 'Beginner',
+    course_id: m.course.id, title: m.course.title, language: langKey(m.course.language || m.course.title.split(':')[0].trim()), level: m.course.level || 'Beginner', cefr: m.course.cefr || null,
   }));
 }
 
@@ -36,3 +36,6 @@ export async function loadSpeakStats(uid, language) {
   });
   return { todaySecs, streak, week, avg: scores.length ? Math.round(scores.reduce((a, b) => a + b, 0) / scores.length) : null, fix: m.count || 0 };
 }
+
+// Course titles say "Isoko"; the speaking coach and its scenarios use "Isoko/Urhobo".
+function langKey(l) { return l === 'Isoko' || l === 'Urhobo' ? 'Isoko/Urhobo' : l; }

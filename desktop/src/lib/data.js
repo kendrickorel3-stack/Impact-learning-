@@ -11,7 +11,7 @@ export const tintFor = (slug = '') => (TINT.find(([k]) => slug.toLowerCase().inc
 // Enrolled courses with progress (same rules as the website and the app).
 export async function loadMyCourses(uid) {
   const { data: enr, error } = await supabase.from('enrollments')
-    .select('course_id, status, expires_at, courses (id, slug, title, category_slug, access_days, level, instructor_name)')
+    .select('course_id, status, expires_at, courses (id, slug, title, category_slug, access_days, level, instructor_name, language, cefr)')
     .eq('learner_id', uid).eq('status', 'active');
   if (error || !enr?.length) return [];
   const ids = enr.map((e) => e.course_id);
@@ -83,3 +83,38 @@ export const resume = {
 export const fmtClock = (s) => { s = Math.max(0, Math.floor(s || 0)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
 export const fmtTime = (iso) => new Date(iso).toLocaleTimeString('en-GB', { hour: 'numeric', minute: '2-digit', hour12: true });
 export const fmtDay = (iso) => new Date(iso).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' });
+
+// ---------- Language programme: each language has 6 books (CEFR A1–C2), each paid for separately ----------
+export const BOOKS = [
+  { cefr: 'A1', book: 'Book One', name: 'Beginner' },
+  { cefr: 'A2', book: 'Book Two', name: 'Elementary' },
+  { cefr: 'B1', book: 'Book Three', name: 'Intermediate' },
+  { cefr: 'B2', book: 'Book Four', name: 'Upper-Intermediate' },
+  { cefr: 'C1', book: 'Book Five', name: 'Advanced' },
+  { cefr: 'C2', book: 'Book Six', name: 'Proficient' },
+];
+export const MODULES_PER_BOOK = 30;
+export const LESSONS_PER_BOOK = 300;
+export const fmtPrice = (p) => (Number(p) > 0 ? '₦' + Number(p).toLocaleString('en-US') : 'Free');
+
+// Every language with its 6 books. A book not yet published shows as "coming soon".
+export async function loadLanguagePrograms(mine = []) {
+  const { data } = await supabase.from('courses')
+    .select('id, slug, title, summary, language, cefr, price, access_days')
+    .eq('status', 'published').not('language', 'is', null).not('cefr', 'is', null);
+  const owned = new Map((mine || []).map((m) => [m.course.id, m]));
+  const by = {};
+  (data || []).forEach((c) => { (by[c.language] ||= {})[c.cefr] = c; });
+  return Object.keys(by).sort().map((language) => {
+    const books = BOOKS.map((b) => {
+      const c = by[language][b.cefr];
+      const m = c ? owned.get(c.id) : null;
+      return {
+        ...b, language, title: `${b.name} ${language}`, course: c || null, mine: m || null,
+        state: !c ? 'soon' : m ? (m.expired ? 'expired' : 'owned') : 'locked', pct: m?.pct || 0,
+        buyUrl: c ? siteUrl(`/course.html?slug=${encodeURIComponent(c.slug)}`) : null,
+      };
+    });
+    return { language, books, owned: books.filter((b) => b.state === 'owned').length };
+  });
+}

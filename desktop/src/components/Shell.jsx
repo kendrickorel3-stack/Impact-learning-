@@ -6,7 +6,7 @@ import { siteUrl } from '../lib/data';
 import Icon from './Icon';
 
 const MARK = ['#3454D1', '#1855D6', '#0E8A7D', '#4C8C1F'];
-const NAV = [['home', 'Home', '/'], ['book', 'My courses', '/courses'], ['mic', 'Speak studio', '/speak'], ['video', 'Live classes', '/live']];
+const NAV = [['home', 'Home', '/'], ['book', 'My courses', '/courses'], ['globe', 'Languages', '/languages'], ['mic', 'Speak studio', '/speak'], ['video', 'Live classes', '/live']];
 // Website pages the PC app links out to (until they are rebuilt here).
 const WEB = [['lib', 'Library', '/library.html'], ['cert', 'Certificates', '/certificates.html'], ['chat', 'Community', '/community.html']];
 

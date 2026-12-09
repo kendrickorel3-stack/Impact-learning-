@@ -7,6 +7,7 @@ import Courses from './pages/Courses';
 import Lesson from './pages/Lesson';
 import Speak from './pages/Speak';
 import Live from './pages/Live';
+import Languages from './pages/Languages';
 
 function Gate() {
   const { session } = useAuth();
@@ -20,6 +21,8 @@ function Gate() {
       <Route path="/course/:courseId/:lessonId" element={<Lesson />} />
       <Route path="/speak" element={<Speak />} />
       <Route path="/live" element={<Live />} />
+      <Route path="/languages" element={<Languages />} />
+      <Route path="/languages/:language" element={<Languages />} />
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
   );

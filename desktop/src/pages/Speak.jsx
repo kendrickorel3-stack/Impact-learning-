@@ -3,7 +3,7 @@ import Shell, { Loading } from '../components/Shell';
 import Icon from '../components/Icon';
 import { useAuth } from '../lib/auth';
 import { loadMyCourses, siteUrl } from '../lib/data';
-import { BCP47, DAILY_GOAL, PERSONA, TIERS, coach, listenOnce, loadScenarios, loadSpeakStats, markMastered, speakCourses, speechSupported } from '../lib/speak';
+import { BCP47, DAILY_GOAL, PERSONA, TIERS, coach, listenOnce, loadScenarios, recordOnce, recorderSupported, loadSpeakStats, markMastered, speakCourses, speechSupported } from '../lib/speak';
 
 const norm = (w) => w.toLowerCase().replace(/[.,!?;:«»"“”¿¡]/g, '');
 // Words the learner said that the corrected sentence does not contain.
@@ -38,7 +38,9 @@ export default function Speak() {
   const c = courses?.[sel];
   const persona = c ? PERSONA[c.language] || 'your tutor' : '';
   const tier = c ? TIERS[c.language] || 'listen' : 'listen';
-  const canMic = speechSupported() && c && BCP47[c.language];
+  // Windows app: record and transcribe on the server. Browser preview: Chrome's speech recognition.
+  const desktopMic = recorderSupported();
+  const canMic = !!c && tier !== 'listen' && (desktopMic || (speechSupported() && BCP47[c.language]));
   useEffect(() => {
     if (!c) return;
     setScene(null); setMsgs([]); msgsRef.current = []; setRecap(null);
@@ -78,11 +80,12 @@ export default function Speak() {
   }
 
   async function toggleMic() {
-    if (state === 'listening') { rec.current?.stop(); return; }
+    if (state === 'listening') { rec.current?.stop(); if (desktopMic) setPartial('Working out what you said…'); return; }
     if (state !== 'idle' || !scene) return;
     setErr(null); setPartial(''); setState('listening'); t0.current = Date.now();
     try {
-      rec.current = listenOnce(BCP47[c.language], setPartial);
+      rec.current = desktopMic ? recordOnce(c.course_id) : listenOnce(BCP47[c.language], setPartial);
+      if (desktopMic) setPartial('Listening… press Space or the mic again when you finish.');
       const text = await rec.current.done;
       setPartial(''); setState('idle');
       if (text) send(text, Math.round((Date.now() - t0.current) / 1000)); else setErr('Nothing was heard. Try again a little closer to the microphone.');
@@ -139,7 +142,7 @@ export default function Speak() {
         <main className="card chat" style={{ flex: '999 1 480px', minWidth: 0 }}>
           <div className="row" style={{ padding: '14px 18px', borderBottom: '1px solid var(--stone-soft)' }}>
             <span className="avatar" style={{ width: 40, height: 40, fontFamily: 'var(--display)', fontSize: 18 }}>{persona[0]}</span>
-            <div style={{ flex: 1 }}><b>{persona}{scene ? ` · ${scene.topic || ''}` : ''}</b><div className="small muted">{c.level} · speaks slowly and corrects gently</div></div>
+            <div style={{ flex: 1 }}><b>{persona}{scene ? ` · ${scene.topic || ''}` : ''}</b><div className="small muted">{c.cefr ? `${c.cefr} · ` : ''}{c.level} · speaks at your level and corrects gently</div></div>
             {scene && msgs.length > 1 && <button className="btn plain" onClick={finish}>Finish & recap</button>}
           </div>
           {mission.text && <div className="small" style={{ padding: '8px 18px', background: mission.done ? '#E6F3E8' : 'var(--blue-soft)', fontWeight: 600 }}>{mission.done ? 'Mission complete! Keep chatting or finish.' : `Mission: ${mission.text}`}</div>}
