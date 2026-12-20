@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import Shell, { Loading, Tile } from '../components/Shell';
 import Icon, { Play } from '../components/Icon';
 import { useAuth } from '../lib/auth';
-import { fmtClock, fmtDay, fmtTime, loadLive, loadMyCourses, resume, siteUrl, tintFor } from '../lib/data';
+import { fmtClock, fmtDay, fmtTime, loadLive, loadMyCourses, resume, siteUrl, tintFor, openWeb } from '../lib/data';
 import { DAILY_GOAL, loadSpeakStats, speakCourses } from '../lib/speak';
 
 const greet = () => { const h = new Date().getHours(); return h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening'; };
@@ -12,7 +12,9 @@ export const flagFor = (m) => (m.expired ? ['var(--red)', 'Access ended'] : m.da
 
 export function CourseLink({ m, children, ...rest }) {
   const to = openPath(m);
-  return to.startsWith('http') ? <a href={to} target="_blank" rel="noopener" {...rest}>{children}</a> : <Link to={to} {...rest}>{children}</Link>;
+  if (!to.startsWith('http')) return <Link to={to} {...rest}>{children}</Link>;
+  const p = to.slice(siteUrl('').length);
+  return <a href={to} onClick={(e) => { e.preventDefault(); openWeb(p); }} {...rest}>{children}</a>;
 }
 
 function Week({ live, mine }) {

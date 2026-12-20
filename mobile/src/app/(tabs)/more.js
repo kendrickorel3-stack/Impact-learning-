@@ -10,6 +10,7 @@ import { C, F, R } from '../../theme';
 // [title, subtitle, colour, website path, native route]
 const GROUPS = [
   ['LEARNING', [
+    ['Learning Workspace', 'Write, draw and solve with a pen or finger', C.blue, '/workspace.html'],
     ['Certificates', 'Open offline, save as PDF', C.amber, null, '/certificates'],
     ['Library', 'Course books and workbooks', '#3454D1', '/library.html'],
     ['Course materials', 'Notes and resources', C.teal, '/materials.html'],

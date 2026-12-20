@@ -2,6 +2,17 @@ import { supabase } from './supabase';
 import { SITE, BUNNY_CDN } from './config';
 
 export const siteUrl = (path) => SITE + path;
+
+// Opens a website page signed in: an app window on the PC, a new tab in a browser.
+export async function openWeb(path) {
+  if (window.impact?.openWeb) {
+    const { data } = await supabase.auth.getSession();
+    const s = data.session;
+    return window.impact.openWeb(path, s?.access_token || '', s?.refresh_token || '');
+  }
+  window.open(siteUrl(path), '_blank', 'noopener');
+  return true;
+}
 export const videoUrl = (id) => (id ? `https://${BUNNY_CDN}/${id}/playlist.m3u8` : null);
 export const thumbUrl = (id) => (id ? `https://${BUNNY_CDN}/${id}/thumbnail.jpg` : null);
 

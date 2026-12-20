@@ -39,6 +39,43 @@ function createWindow() {
   else win.loadFile(path.join(__dirname, '..', 'dist', 'index.html'));
 }
 
+// Website pages (class hub, workspace, library) open in an app window that is
+// already signed in: the renderer passes its Supabase session in the URL hash,
+// which never reaches the server. Only impactlearningworld.com may load here.
+let webWin = null;
+const SITE_ORIGIN = new URL(SITE).origin;
+const onSite = (url) => { try { return new URL(url).origin === SITE_ORIGIN; } catch { return false; } };
+
+function openWeb({ path: p, at, rt } = {}) {
+  if (typeof p !== 'string' || !/^\/(?!\/)[\w\-./?=&%#]*$/.test(p)) return false;
+  const sep = p.includes('?') ? '&' : '?';
+  let url = SITE_ORIGIN + p + sep + 'app=1';
+  if (typeof at === 'string' && typeof rt === 'string' && at && rt) {
+    url += `#at=${encodeURIComponent(at)}&rt=${encodeURIComponent(rt)}`;
+  }
+  if (!webWin || webWin.isDestroyed()) {
+    webWin = new BrowserWindow({
+      width: 1280, height: 860, minWidth: 900, minHeight: 600,
+      parent: undefined, show: false, backgroundColor: '#F7F5F0', title: 'IMPACT Learning Hub',
+      icon: path.join(__dirname, '..', 'build', 'icon.png'),
+      autoHideMenuBar: true,
+      webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true, spellcheck: true },
+    });
+    webWin.webContents.setWindowOpenHandler(({ url: u }) => {
+      if (/^https:\/\//i.test(u)) shell.openExternal(u);
+      return { action: 'deny' };
+    });
+    webWin.webContents.on('will-navigate', (e, u) => {
+      if (!onSite(u)) { e.preventDefault(); if (/^https:\/\//i.test(u)) shell.openExternal(u); }
+    });
+    webWin.once('ready-to-show', () => webWin.show());
+  }
+  webWin.loadURL(url);
+  if (webWin.isMinimized()) webWin.restore();
+  webWin.focus();
+  return true;
+}
+
 app.on('second-instance', () => { if (win) { if (win.isMinimized()) win.restore(); win.focus(); } });
 
 app.whenReady().then(() => {
@@ -54,6 +91,7 @@ app.whenReady().then(() => {
   ipcMain.handle('impact:update:status', () => updater.status());
   ipcMain.handle('impact:update:check', () => updater.check());
   ipcMain.handle('impact:update:install', () => updater.install());
+  ipcMain.handle('impact:open-web', (_e, args) => openWeb(args));
 
   createWindow();
   updater = initUpdater({ onStatus: (s) => { if (win && !win.isDestroyed()) win.webContents.send('impact:update', s); } });
