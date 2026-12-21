@@ -47,6 +47,7 @@ const BOOK_STATE = {
   owned: [C.green, 'YOURS'],
   expired: [C.red, 'ACCESS ENDED'],
   locked: [C.blue, 'LOCKED'],
+  tutor: [C.amberDeep, 'LOCKED · TUTOR ACCESS'],
   soon: [C.soft, 'COMING SOON'],
 };
 
@@ -72,9 +73,10 @@ function BookCard({ b, onOpen }) {
           <T soft bold style={{ fontSize: 12 }}>{b.pct}%</T>
         </View>
       )}
+      {b.state === 'tutor' && <T soft style={{ fontSize: 12, marginTop: 10 }}>Locked for students ({price}). You can open it free.</T>}
       {b.state !== 'soon' && (
-        <Button style={{ marginTop: 12 }} kind={b.state === 'owned' ? 'ghost' : b.state === 'expired' ? 'primary' : 'amber'}
-          title={b.state === 'owned' ? (b.pct ? 'Continue' : 'Start') : b.state === 'expired' ? 'Renew this level' : `Unlock this level · ${price}`}
+        <Button style={{ marginTop: 12 }} kind={b.state === 'owned' || b.state === 'tutor' ? 'ghost' : b.state === 'expired' ? 'primary' : 'amber'}
+          title={b.state === 'owned' ? (b.pct ? 'Continue' : 'Start') : b.state === 'tutor' ? 'Open class (tutor access)' : b.state === 'expired' ? 'Renew this level' : `Unlock this level · ${price}`}
           onPress={() => onOpen(b)} />
       )}
     </Card>

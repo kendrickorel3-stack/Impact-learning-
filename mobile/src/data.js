@@ -86,11 +86,25 @@ export const LESSONS_PER_BOOK = 300;
 
 // Every language with its 6 books. A book not yet published shows as "coming soon".
 // `mine` is the result of loadMyCourses, so owned books carry progress and the right link.
+// Courses this person may open without paying: every course for an admin,
+// the courses they are assigned to for a tutor.
+async function staffAccess() {
+  const { data: { session } } = await supabase.auth.getSession();
+  const uid = session?.user?.id;
+  if (!uid) return { all: false, ids: new Set() };
+  const [{ data: p }, { data: t }] = await Promise.all([
+    supabase.from('profiles').select('role').eq('id', uid).maybeSingle(),
+    supabase.from('course_tutors').select('course_id').eq('tutor_id', uid),
+  ]);
+  return { all: p?.role === 'admin', ids: new Set((t || []).map((r) => r.course_id)) };
+}
+
 export async function loadLanguagePrograms(mine = []) {
   const { data } = await supabase.from('courses')
     .select('id, slug, title, summary, language, cefr, price, access_days')
     .eq('status', 'published').not('language', 'is', null).not('cefr', 'is', null);
   const owned = new Map((mine || []).map((m) => [m.course.id, m]));
+  const staff = await staffAccess();
   const by = {};
   (data || []).forEach((c) => { (by[c.language] ||= {})[c.cefr] = c; });
   // languages that have at least one published book, in a stable order
@@ -99,11 +113,13 @@ export async function loadLanguagePrograms(mine = []) {
       const c = by[language][b.cefr];
       const m = c ? owned.get(c.id) : null;
       const q = c ? encodeURIComponent(c.slug) : '';
+      const isStaff = !!c && (staff.all || staff.ids.has(c.id));
+      const active = m && !m.expired;
       return {
         ...b, language, title: `${b.name} ${language}`, course: c || null,
-        state: !c ? 'soon' : m ? (m.expired ? 'expired' : 'owned') : 'locked',
+        state: !c ? 'soon' : active ? 'owned' : isStaff ? 'tutor' : m ? 'expired' : 'locked',
         pct: m?.pct || 0,
-        path: !c ? null : m && !m.expired ? m.path : `/course.html?slug=${q}`,
+        path: !c ? null : active ? m.path : isStaff ? `/class.html?course=${q}` : `/course.html?slug=${q}`,
       };
     });
     return { language, books, owned: books.filter((b) => b.state === 'owned').length, live: books.filter((b) => b.course).length };

@@ -3,13 +3,14 @@ import { Link, useParams } from 'react-router-dom';
 import Shell, { Loading } from '../components/Shell';
 import Icon from '../components/Icon';
 import { useAuth } from '../lib/auth';
-import { LESSONS_PER_BOOK, MODULES_PER_BOOK, fmtPrice, loadLanguagePrograms, loadMyCourses } from '../lib/data';
+import { LESSONS_PER_BOOK, MODULES_PER_BOOK, fmtPrice, loadLanguagePrograms, loadMyCourses, openWeb } from '../lib/data';
 import { CourseLink } from './Dashboard';
 
 const STATE = {
   owned: ['var(--green)', 'Yours'],
   expired: ['var(--red)', 'Access ended'],
   locked: ['var(--blue)', 'Locked'],
+  tutor: ['var(--amber-deep)', 'Locked for students · tutor access'],
   soon: ['var(--soft)', 'Coming soon'],
 };
 
@@ -29,6 +30,12 @@ function Book({ b }) {
       {own && <div className="row"><div className="bar"><i style={{ width: `${b.pct}%` }} /></div><b className="small muted">{b.pct}%</b></div>}
       <div style={{ marginTop: 'auto' }}>
         {own && <CourseLink m={b.mine} className="btn ghost block">{b.pct ? 'Continue' : 'Start'}</CourseLink>}
+        {b.state === 'tutor' && (
+          <>
+            <div className="small muted" style={{ marginBottom: 8 }}>Students pay {fmtPrice(b.course.price)}. You can open it free.</div>
+            <a className="btn block" href={b.buyUrl} onClick={(e) => { e.preventDefault(); openWeb(b.classPath); }}>Open class (tutor access)</a>
+          </>
+        )}
         {(b.state === 'locked' || b.state === 'expired') && (
           <a className={`btn block ${b.state === 'locked' ? 'amber' : ''}`} href={b.buyUrl} target="_blank" rel="noopener">
             {b.state === 'locked' ? `Unlock this level · ${fmtPrice(b.course.price)}` : 'Renew this level'}

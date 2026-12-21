@@ -109,20 +109,36 @@ export const LESSONS_PER_BOOK = 300;
 export const fmtPrice = (p) => (Number(p) > 0 ? '₦' + Number(p).toLocaleString('en-US') : 'Free');
 
 // Every language with its 6 books. A book not yet published shows as "coming soon".
+// Courses this person may open without paying: every course for an admin,
+// the courses they are assigned to for a tutor.
+async function staffAccess() {
+  const { data: { session } } = await supabase.auth.getSession();
+  const uid = session?.user?.id;
+  if (!uid) return { all: false, ids: new Set() };
+  const [{ data: p }, { data: t }] = await Promise.all([
+    supabase.from('profiles').select('role').eq('id', uid).maybeSingle(),
+    supabase.from('course_tutors').select('course_id').eq('tutor_id', uid),
+  ]);
+  return { all: p?.role === 'admin', ids: new Set((t || []).map((r) => r.course_id)) };
+}
+
 export async function loadLanguagePrograms(mine = []) {
   const { data } = await supabase.from('courses')
     .select('id, slug, title, summary, language, cefr, price, access_days')
     .eq('status', 'published').not('language', 'is', null).not('cefr', 'is', null);
   const owned = new Map((mine || []).map((m) => [m.course.id, m]));
+  const staff = await staffAccess();
   const by = {};
   (data || []).forEach((c) => { (by[c.language] ||= {})[c.cefr] = c; });
   return Object.keys(by).sort().map((language) => {
     const books = BOOKS.map((b) => {
       const c = by[language][b.cefr];
       const m = c ? owned.get(c.id) : null;
+      const isStaff = !!c && (staff.all || staff.ids.has(c.id));
       return {
         ...b, language, title: `${b.name} ${language}`, course: c || null, mine: m || null,
-        state: !c ? 'soon' : m ? (m.expired ? 'expired' : 'owned') : 'locked', pct: m?.pct || 0,
+        state: !c ? 'soon' : m && !m.expired ? 'owned' : isStaff ? 'tutor' : m ? 'expired' : 'locked', pct: m?.pct || 0,
+        classPath: c ? `/class.html?course=${encodeURIComponent(c.slug)}` : null,
         buyUrl: c ? siteUrl(`/course.html?slug=${encodeURIComponent(c.slug)}`) : null,
       };
     });
