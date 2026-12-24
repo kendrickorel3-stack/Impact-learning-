@@ -1,85 +1,79 @@
-// IMPACT Learning Hub — Zenith Bank GlobalPay checkout
+// ============================================================
+// Edge Function: globalpay-checkout (Zenith Bank GlobalPay)
+// ------------------------------------------------------------
+// US-dollar payments through Zenith's GlobalPay gateway, so they
+// settle in the company's Zenith USD domiciliary account. Naira
+// stays on Flutterwave (flutterwave-checkout).
 //
-// Hosted checkout through Zenith's GlobalPay gateway, used for
-// US-dollar payments so they settle into the company's Zenith USD
-// domiciliary account. Naira stays on Flutterwave.
+//   init   { course_id, coupon_code?, currency? } -> hosted link
+//   verify { reference }  (the learner who paid, or an admin)
 //
-// Actions (all need a signed-in learner, except where noted):
-//   init    price the course on the server, record a pending payment,
-//           ask GlobalPay for a checkout link, return it
-//   verify  ask GlobalPay whether that payment succeeded; if so,
-//           mark it paid and open the course (idempotent)
-//           Admins may verify any payment (manual re-check).
+// Same rules as flutterwave-checkout: the learner comes from the
+// JWT, the price is recomputed from the database (shared
+// quoteCourse), a pending row is written before the link is handed
+// out, and activation is idempotent.
 //
-// The browser never sees the API key or an amount it could change:
-// the price comes from flutterwave-checkout's own `quote` action, so
-// coupons and prices follow exactly the same rules for both gateways.
+// GlobalPay has no webhook we can rely on, so verify is called by
+// the return page, by the course page (closed-tab recovery), and by
+// admins from Admin -> Payments.
 //
-// Secrets (set in Supabase → Edge Functions → Secrets):
-//   GLOBALPAY_API_KEY   from the GlobalPay merchant dashboard
-//   GLOBALPAY_BASE_URL  optional; defaults to the live gateway
-//   SITE_URL            optional; defaults to https://impactlearningworld.com
+// Secrets: GLOBALPAY_API_KEY (required to switch it on)
+//          GLOBALPAY_BASE_URL (optional; test gateway while testing)
+//          SITE_ORIGIN        (optional)
 //
 // GlobalPay API (from Zenith's published SDK):
 //   POST {base}/generate-payment-link   header `apikey`
-//        { amount, merchantTransactionReference, redirectUrl,
-//          customer: { firstName, lastName, currency, phoneNumber,
-//                      emailAddress, paymentFormCustomFields } }
-//        → { data: { checkoutUrl, transactionReference } }
+//     { amount, merchantTransactionReference, redirectUrl,
+//       customer: { firstName, lastName, currency, phoneNumber,
+//                   emailAddress, paymentFormCustomFields } }
+//     -> { data: { checkoutUrl, transactionReference } }
 //   GET  {base}/query-single-transaction/{transactionReference}
-//        → { isSuccessful, data, error, successMessage }
+//     -> { isSuccessful, data, error, successMessage }
+// ============================================================
 
-import { createClient } from 'npm:@supabase/supabase-js@2';
+import { createClient } from 'jsr:@supabase/supabase-js@2';
+import { quoteCourse } from './_shared/pricing.ts';
 
 const LIVE_BASE = 'https://paygw.globalpay.com.ng/globalpay-paymentgateway/api/paymentgateway';
-const API_KEY = Deno.env.get('GLOBALPAY_API_KEY') ?? '';
-const BASE = (Deno.env.get('GLOBALPAY_BASE_URL') ?? LIVE_BASE).replace(/\/$/, '');
-const SITE = (Deno.env.get('SITE_URL') ?? 'https://impactlearningworld.com').replace(/\/$/, '');
-const SB_URL = Deno.env.get('SUPABASE_URL')!;
-const SERVICE = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
-const ANON = Deno.env.get('SUPABASE_ANON_KEY')!;
+const SITE_ORIGIN = (Deno.env.get('SITE_ORIGIN') ?? 'https://impactlearningworld.com').replace(/\/$/, '');
 
-const cors = {
+const CORS = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
   'Access-Control-Allow-Methods': 'POST, OPTIONS',
 };
 const json = (body: unknown, status = 200) =>
-  new Response(JSON.stringify(body), { status, headers: { ...cors, 'Content-Type': 'application/json' } });
+  new Response(JSON.stringify(body), { status, headers: { ...CORS, 'Content-Type': 'application/json' } });
 
-const admin = createClient(SB_URL, SERVICE, { auth: { persistSession: false } });
+function adminClient() {
+  return createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, { auth: { persistSession: false } });
+}
 
 async function gp(path: string, init: RequestInit = {}) {
-  const res = await fetch(`${BASE}/${path}`, {
+  const base = (Deno.env.get('GLOBALPAY_BASE_URL') ?? LIVE_BASE).replace(/\/$/, '');
+  const res = await fetch(`${base}/${path}`, {
     ...init,
-    headers: { apikey: API_KEY, 'Content-Type': 'application/json', language: 'en', ...(init.headers ?? {}) },
+    headers: {
+      apikey: Deno.env.get('GLOBALPAY_API_KEY') ?? '',
+      'Content-Type': 'application/json',
+      language: 'en',
+      ...(init.headers ?? {}),
+    },
   });
   const text = await res.text();
   let body: any = null;
-  try { body = JSON.parse(text); } catch { body = { raw: text }; }
+  try { body = JSON.parse(text); } catch { body = { raw: text.slice(0, 300) }; }
   return { ok: res.ok, status: res.status, body };
 }
 
-/** Same price, same coupon rules as the naira checkout. */
-async function quote(auth: string, course_id: string, coupon_code: string | null, currency: string) {
-  const res = await fetch(`${SB_URL}/functions/v1/flutterwave-checkout`, {
-    method: 'POST',
-    headers: { Authorization: auth, apikey: ANON, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ action: 'quote', course_id, coupon_code, currency }),
-  });
-  const body = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(body?.error || 'Could not price this course.');
-  return body as { amount: number; currency: string; free?: boolean; coupon_ok?: boolean };
-}
-
-/** Looks for an amount / currency anywhere in GlobalPay's answer so we
- *  can double-check them; GlobalPay's field names are not documented
- *  publicly, so absence is tolerated (the amount was fixed by us when
- *  the link was created and cannot be changed by the payer). */
+/** GlobalPay's response fields are not publicly documented, so look
+ *  for an amount / currency anywhere in it to double-check. Absence is
+ *  tolerated: the amount was fixed by this server when the link was
+ *  made and the payer cannot change it. */
 function findField(obj: any, names: string[]): any {
   if (!obj || typeof obj !== 'object') return undefined;
   for (const [k, v] of Object.entries(obj)) {
-    if (names.includes(k.toLowerCase()) && (typeof v === 'number' || typeof v === 'string')) return v;
+    if (names.includes(k.toLowerCase()) && (typeof v === 'number' || typeof v === 'string') && v !== '') return v;
   }
   for (const v of Object.values(obj)) {
     const hit = findField(v, names);
@@ -88,144 +82,186 @@ function findField(obj: any, names: string[]): any {
   return undefined;
 }
 
-async function activate(payment: any) {
-  // Only the first caller flips pending → paid; later calls see it done.
-  const { data: flipped } = await admin.from('payments')
-    .update({ status: 'paid' }).eq('id', payment.id).eq('status', 'pending').select('id');
+function newReference(): string {
+  return `IMPACT-GP-${Date.now()}-${Math.random().toString(36).slice(2, 8).toUpperCase()}`;
+}
 
-  const { data: course } = await admin.from('courses')
-    .select('id, slug, category_slug, access_days').eq('id', payment.course_id).single();
+async function courseInfo(db: ReturnType<typeof adminClient>, courseId: string) {
+  const { data } = await db.from('courses').select('slug, category_slug, access_days').eq('id', courseId).maybeSingle();
+  return data ?? null;
+}
 
-  if (flipped?.length) {
-    const expires_at = course?.access_days
-      ? new Date(Date.now() + course.access_days * 86400000).toISOString()
-      : null;
-    const { error } = await admin.from('enrollments').upsert(
-      { learner_id: payment.learner_id, course_id: payment.course_id, status: 'active', expires_at },
-      { onConflict: 'learner_id,course_id' },
-    );
-    if (error) {
-      // Put it back so the next verify retries the enrolment.
-      await admin.from('payments').update({ status: 'pending' }).eq('id', payment.id);
-      throw new Error('Paid, but the enrolment could not be saved yet: ' + error.message);
-    }
+/** Mirrors activateEnrolment in flutterwave-checkout. Safe to run
+ *  more than once: only the call that flips pending -> paid opens
+ *  access and counts the coupon. */
+async function activate(db: ReturnType<typeof adminClient>, row: any, channel: string | null) {
+  const { data: flipped } = await db.from('payments')
+    .update({ status: 'paid', paid_at: new Date().toISOString(), channel })
+    .eq('id', row.id).eq('status', 'pending').select('id');
+  if (!flipped?.length) return; // someone else already did it
+
+  const course = await courseInfo(db, row.course_id);
+  const expiresAt = course?.access_days
+    ? new Date(Date.now() + Number(course.access_days) * 86400000).toISOString()
+    : null;
+
+  const { data: enrolment } = await db.from('enrollments')
+    .select('id').eq('course_id', row.course_id).eq('learner_id', row.learner_id).maybeSingle();
+  const { error } = enrolment
+    ? await db.from('enrollments').update({ status: 'active', expires_at: expiresAt }).eq('id', enrolment.id)
+    : await db.from('enrollments').insert({ course_id: row.course_id, learner_id: row.learner_id, status: 'active', expires_at: expiresAt });
+  if (error) {
+    // Put the payment back so the next verify retries the enrolment.
+    await db.from('payments').update({ status: 'pending', paid_at: null }).eq('id', row.id);
+    throw new Error('Payment confirmed, but the enrolment could not be saved yet. Please try again.');
   }
-  return course;
+
+  if (row.coupon_code) {
+    try {
+      const { data: c } = await db.from('coupons').select('id').eq('code', row.coupon_code).maybeSingle();
+      if (c?.id) await db.rpc('increment_coupon_use', { p_coupon_id: c.id });
+    } catch { /* advisory counter; never fail a paid enrolment over it */ }
+  }
 }
 
 Deno.serve(async (req) => {
-  if (req.method === 'OPTIONS') return new Response('ok', { headers: cors });
-  if (req.method !== 'POST') return json({ error: 'POST only' }, 405);
+  if (req.method === 'OPTIONS') return new Response('ok', { headers: CORS });
+  if (req.method !== 'POST') return json({ error: 'Method not allowed' }, 405);
 
-  const auth = req.headers.get('Authorization') ?? '';
-  const { data: { user } } = await createClient(SB_URL, ANON, { global: { headers: { Authorization: auth } } }).auth.getUser();
-  if (!user) return json({ error: 'Sign in first.' }, 401);
+  try {
+    const userClient = createClient(
+      Deno.env.get('SUPABASE_URL')!,
+      Deno.env.get('SUPABASE_ANON_KEY')!,
+      { global: { headers: { Authorization: req.headers.get('Authorization') ?? '' } }, auth: { persistSession: false } },
+    );
+    const { data: { user } } = await userClient.auth.getUser();
+    if (!user) return json({ error: 'Please sign in and try again.' }, 401);
 
-  let body: any = {};
-  try { body = await req.json(); } catch { /* empty */ }
-  const action = body.action;
+    const db = adminClient();
+    const body = await req.json().catch(() => ({}));
+    const action = String(body.action || '');
 
-  if (!API_KEY) {
-    return json({ status: 'stub', message: 'Zenith GlobalPay is not switched on yet.' });
+    // Switched off is a normal state: course.js falls back to Flutterwave.
+    if (!Deno.env.get('GLOBALPAY_API_KEY')) {
+      return json({ status: 'stub', message: 'Zenith GlobalPay is not switched on yet.' });
+    }
+
+    // ================= init =================
+    if (action === 'init') {
+      const courseId = String(body.course_id || '');
+      const couponCode = body.coupon_code ?? null;
+      const q = await quoteCourse(db, courseId, couponCode, String(body.currency || 'USD'));
+      if (q.free) return json({ status: 'free', message: 'This course costs nothing — no payment is needed.' });
+
+      const { data: course } = await db.from('courses').select('id, title').eq('id', courseId).maybeSingle();
+      if (!course) return json({ error: 'That course could not be found.' }, 400);
+
+      const { data: profile } = await db.from('profiles').select('full_name, phone').eq('id', user.id).maybeSingle();
+      const parts = String(profile?.full_name || 'IMPACT Learner').trim().split(/\s+/);
+
+      // Same housekeeping as Flutterwave: drop this learner's own
+      // abandoned attempts at this course once no checkout could be open.
+      await db.from('payments').delete()
+        .eq('learner_id', user.id).eq('course_id', courseId).eq('status', 'pending')
+        .eq('provider', 'globalpay').is('provider_tx_id', null)
+        .lt('created_at', new Date(Date.now() - 30 * 60000).toISOString());
+
+      const reference = newReference();
+      const { error: pendErr } = await db.from('payments').insert({
+        tx_ref: reference,
+        provider: 'globalpay',
+        learner_id: user.id,
+        course_id: course.id,
+        amount: q.amount,
+        currency: q.currency,
+        status: 'pending',
+        coupon_code: q.coupon_ok ? couponCode : null,
+      });
+      if (pendErr) {
+        console.error('init: could not record pending payment', pendErr);
+        return json({ error: 'Could not start the payment. Please try again.' }, 500);
+      }
+
+      const r = await gp('generate-payment-link', {
+        method: 'POST',
+        body: JSON.stringify({
+          amount: q.amount,
+          merchantTransactionReference: reference,
+          redirectUrl: `${SITE_ORIGIN}/payment-return.html?gateway=globalpay&tx_ref=${encodeURIComponent(reference)}`,
+          customer: {
+            firstName: parts[0] || 'IMPACT',
+            lastName: parts.slice(1).join(' ') || 'Learner',
+            currency: q.currency,
+            phoneNumber: profile?.phone || '',
+            emailAddress: user.email ?? '',
+            paymentFormCustomFields: [{ name: 'Course', value: course.title }],
+          },
+        }),
+      });
+
+      const link = r.body?.data?.checkoutUrl;
+      const gatewayRef = r.body?.data?.transactionReference;
+      if (!r.ok || !link || !gatewayRef) {
+        await db.from('payments').delete().eq('tx_ref', reference).eq('status', 'pending');
+        console.error('globalpay init failed', r.status, JSON.stringify(r.body).slice(0, 500));
+        return json({ error: r.body?.error || r.body?.message || 'Zenith GlobalPay could not open checkout. Please try again.' }, 502);
+      }
+
+      // GlobalPay's own reference is what we query it by later.
+      await db.from('payments').update({ provider_tx_id: String(gatewayRef) }).eq('tx_ref', reference);
+      return json({ status: 'ok', link, reference, amount: q.amount, currency: q.currency });
+    }
+
+    // ================= verify =================
+    if (action === 'verify') {
+      const reference = String(body.reference || '');
+      if (!reference) return json({ status: 'error', message: 'No payment reference supplied.' }, 400);
+
+      const { data: row } = await db.from('payments')
+        .select('id, status, provider, provider_tx_id, amount, currency, course_id, learner_id, coupon_code')
+        .eq('tx_ref', reference).maybeSingle();
+      if (!row || row.provider !== 'globalpay') return json({ status: 'error', message: 'Unknown payment reference.' }, 404);
+
+      if (row.learner_id !== user.id) {
+        const { data: me } = await db.from('profiles').select('role').eq('id', user.id).maybeSingle();
+        if (me?.role !== 'admin') return json({ status: 'error', message: 'This payment belongs to another account.' }, 403);
+      }
+
+      if (row.status === 'paid') return json({ status: 'success', course: await courseInfo(db, row.course_id) });
+      if (row.status !== 'pending') return json({ status: 'failed' });
+      if (!row.provider_tx_id) return json({ status: 'failed', message: 'Checkout was never opened.' });
+
+      const r = await gp(`query-single-transaction/${encodeURIComponent(row.provider_tx_id)}`, { method: 'GET' });
+      if (!r.ok) return json({ status: 'pending' });
+
+      // isSuccessful:false covers both "not paid yet" and "declined".
+      // Stay pending so a late success still lands.
+      if (r.body?.isSuccessful !== true) {
+        return json({ status: 'pending', message: r.body?.error || r.body?.successMessage || null });
+      }
+
+      const paidAmount = findField(r.body.data, ['amount', 'transactionamount', 'amountpaid']);
+      const paidCurrency = findField(r.body.data, ['currency', 'transactioncurrency', 'currencycode']);
+      const amountBad = paidAmount !== undefined && Number(paidAmount) + 0.009 < Number(row.amount);
+      const currencyBad = paidCurrency !== undefined && /^[A-Za-z]{3}$/.test(String(paidCurrency))
+        && String(paidCurrency).toUpperCase() !== String(row.currency).toUpperCase();
+      if (amountBad || currencyBad) {
+        console.error('globalpay mismatch', reference, paidAmount, paidCurrency, JSON.stringify(r.body).slice(0, 500));
+        await db.from('payments').update({ status: 'failed' }).eq('id', row.id).eq('status', 'pending');
+        return json({
+          status: 'amount_mismatch',
+          message: 'The amount paid does not match this course. Nothing has been unlocked — please contact us and we will sort it out.',
+        });
+      }
+
+      const channel = findField(r.body.data, ['paymentmethod', 'channel', 'paymentchannel']);
+      await activate(db, row, channel ? String(channel).slice(0, 40) : 'globalpay');
+      return json({ status: 'success', course: await courseInfo(db, row.course_id) });
+    }
+
+    return json({ error: 'Unknown action.' }, 400);
+  } catch (err) {
+    console.error('globalpay-checkout error:', err);
+    return json({ error: err instanceof Error ? err.message : 'Something went wrong.' }, 400);
   }
-
-  // ---------------------------------------------------------- init
-  if (action === 'init') {
-    const course_id = String(body.course_id || '');
-    const currency = body.currency === 'NGN' ? 'NGN' : 'USD';
-    if (!course_id) return json({ error: 'course_id is required' }, 400);
-
-    let q;
-    try { q = await quote(auth, course_id, body.coupon_code || null, currency); }
-    catch (e) { return json({ error: (e as Error).message }, 400); }
-    if (q.free || !(Number(q.amount) > 0)) return json({ error: 'This course is free: no payment needed.' }, 400);
-
-    const { data: profile } = await admin.from('profiles')
-      .select('full_name, phone').eq('id', user.id).maybeSingle();
-    const parts = String(profile?.full_name || user.user_metadata?.full_name || 'IMPACT Learner').trim().split(/\s+/);
-    const firstName = parts[0] || 'IMPACT';
-    const lastName = parts.slice(1).join(' ') || 'Learner';
-
-    const reference = `IMPACT-GP-${Date.now()}-${crypto.randomUUID().slice(0, 8)}`;
-    const amount = Number(q.amount);
-
-    const { data: payment, error: insErr } = await admin.from('payments').insert({
-      tx_ref: reference, provider: 'globalpay', amount, currency: q.currency || currency,
-      status: 'pending', learner_id: user.id, course_id,
-    }).select('id').single();
-    if (insErr) return json({ error: 'Could not start the payment: ' + insErr.message }, 500);
-
-    const redirectUrl = `${SITE}/payment-return.html?gateway=globalpay&tx_ref=${encodeURIComponent(reference)}`;
-    const r = await gp('generate-payment-link', {
-      method: 'POST',
-      body: JSON.stringify({
-        amount,
-        merchantTransactionReference: reference,
-        redirectUrl,
-        customer: {
-          firstName, lastName,
-          currency: q.currency || currency,
-          phoneNumber: profile?.phone || '',
-          emailAddress: user.email,
-          paymentFormCustomFields: [{ name: 'Course', value: course_id }],
-        },
-      }),
-    });
-
-    const link = r.body?.data?.checkoutUrl;
-    const gatewayRef = r.body?.data?.transactionReference;
-    if (!r.ok || !link || !gatewayRef) {
-      await admin.from('payments').update({ status: 'failed' }).eq('id', payment.id);
-      console.error('globalpay init failed', r.status, JSON.stringify(r.body).slice(0, 500));
-      return json({ error: r.body?.error || r.body?.message || 'Zenith GlobalPay could not open checkout. Please try again.' }, 502);
-    }
-    await admin.from('payments').update({ gateway_ref: gatewayRef }).eq('id', payment.id);
-    return json({ status: 'ok', link, reference });
-  }
-
-  // -------------------------------------------------------- verify
-  if (action === 'verify') {
-    const reference = String(body.reference || '');
-    const { data: payment } = await admin.from('payments')
-      .select('id, tx_ref, gateway_ref, amount, currency, status, learner_id, course_id, provider')
-      .eq('tx_ref', reference).maybeSingle();
-    if (!payment || payment.provider !== 'globalpay') return json({ status: 'failed', message: 'Unknown payment reference.' }, 404);
-
-    if (payment.learner_id !== user.id) {
-      const { data: me } = await admin.from('profiles').select('role').eq('id', user.id).maybeSingle();
-      if (me?.role !== 'admin') return json({ message: 'This payment belongs to a different account.' }, 403);
-    }
-
-    if (payment.status === 'paid') {
-      const course = await activate(payment);
-      return json({ status: 'success', course });
-    }
-    if (!payment.gateway_ref) return json({ status: 'failed', message: 'Checkout was never opened.' });
-
-    const r = await gp(`query-single-transaction/${encodeURIComponent(payment.gateway_ref)}`, { method: 'GET' });
-    if (!r.ok) return json({ status: 'pending' });
-
-    if (r.body?.isSuccessful !== true) {
-      // GlobalPay answers isSuccessful:false both for "not paid yet" and
-      // "declined"; keep it pending so a late success still lands.
-      return json({ status: 'pending', message: r.body?.error || r.body?.successMessage || null });
-    }
-
-    const paidAmount = findField(r.body.data, ['amount', 'transactionamount']);
-    const paidCurrency = findField(r.body.data, ['currency', 'transactioncurrency']);
-    if ((paidAmount !== undefined && Math.abs(Number(paidAmount) - Number(payment.amount)) > 0.009) ||
-        (paidCurrency !== undefined && String(paidCurrency).toUpperCase() !== String(payment.currency).toUpperCase())) {
-      console.error('globalpay mismatch', payment.tx_ref, paidAmount, paidCurrency);
-      return json({ status: 'amount_mismatch', message: 'The amount paid does not match this course.' });
-    }
-
-    try {
-      const course = await activate(payment);
-      return json({ status: 'success', course });
-    } catch (e) {
-      return json({ status: 'pending', message: (e as Error).message });
-    }
-  }
-
-  return json({ error: 'Unknown action' }, 400);
 });
