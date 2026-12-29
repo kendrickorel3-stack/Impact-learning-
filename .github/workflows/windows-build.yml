@@ -1,6 +1,6 @@
 name: Windows installer
 
-# Builds the IMPACT Learning Hub setup wizard (.exe) on a Windows machine in the cloud.
+# Builds the IMPACT Learning World setup wizard (.exe) on a Windows machine in the cloud.
 # Each new version (desktop/package.json "version") is published as a GitHub Release, which is where
 # the download link points and where installed PCs check for automatic updates.
 # Pushing again with the same version only rebuilds (the installer is kept under the run's Artifacts).
@@ -60,7 +60,7 @@ jobs:
         run: |
           V=${{ steps.ver.outputs.version }}
           gh release create "v$V" -R "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
-            --title "IMPACT Learning Hub $V for Windows" \
+            --title "IMPACT Learning World $V for Windows" \
             --notes "Download **IMPACT-Setup-$V.exe** below and run it. Installed PCs update themselves."
 
       - name: Build installer and publish

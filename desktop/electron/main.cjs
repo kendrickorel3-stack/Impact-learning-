@@ -1,10 +1,14 @@
-// IMPACT Learning Hub for Windows: Electron shell around the React app in dist/.
+// IMPACT Learning World for Windows: Electron shell around the React app in dist/.
 const { app, BrowserWindow, Menu, shell, ipcMain, session } = require('electron');
 const path = require('node:path');
 const { initUpdater } = require('./updater.cjs');
 
 const DEV_URL = process.env.IMPACT_DEV_URL; // set to the Vite dev server URL when developing
 const SITE = 'https://impactlearningworld.com/';
+
+// The app was called "IMPACT Learning Hub" before. Its data stays in that
+// folder, so a PC that updates keeps its sign-in and downloads.
+app.setPath('userData', path.join(app.getPath('appData'), 'IMPACT Learning Hub'));
 
 // One window per PC: a second launch focuses the first.
 if (!app.requestSingleInstanceLock()) app.quit();
@@ -15,7 +19,7 @@ let updater = null;
 function createWindow() {
   win = new BrowserWindow({
     width: 1366, height: 860, minWidth: 1100, minHeight: 680,
-    show: false, backgroundColor: '#F6F7FB', title: 'IMPACT Learning Hub',
+    show: false, backgroundColor: '#F6F7FB', title: 'IMPACT Learning World',
     icon: path.join(__dirname, '..', 'build', 'icon.png'),
     autoHideMenuBar: true,
     webPreferences: {
@@ -56,7 +60,7 @@ function openWeb({ path: p, at, rt } = {}) {
   if (!webWin || webWin.isDestroyed()) {
     webWin = new BrowserWindow({
       width: 1280, height: 860, minWidth: 900, minHeight: 600,
-      parent: undefined, show: false, backgroundColor: '#F7F5F0', title: 'IMPACT Learning Hub',
+      parent: undefined, show: false, backgroundColor: '#F7F5F0', title: 'IMPACT Learning World',
       icon: path.join(__dirname, '..', 'build', 'icon.png'),
       autoHideMenuBar: true,
       webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true, spellcheck: true },

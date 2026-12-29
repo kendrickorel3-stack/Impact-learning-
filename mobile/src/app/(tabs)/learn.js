@@ -119,7 +119,7 @@ export default function Learn() {
   useFocusEffect(useCallback(() => { if (session) loadMyCourses(session.user.id).then(setList); }, [session]));
 
   const open = (m) => router.push({ pathname: '/web', params: { path: m.path, title: m.course.title } });
-  const browse = () => router.push({ pathname: '/web', params: { path: '/learning-hub.html', title: 'Courses' } });
+  const browse = () => router.push({ pathname: '/web', params: { path: '/courses.html', title: 'Courses' } });
   const head = (
     <View style={{ padding: 16, paddingTop: 18, paddingBottom: 8 }}>
       <H size={26} style={{ marginBottom: 12 }}>My learning</H>

@@ -18,7 +18,7 @@ function pdfHtml(c, name) {
   <div style="margin:24px;border:6px double #1855D6;padding:36px 40px;text-align:center;height:470px">
     <div style="width:64px;margin:0 auto 6px;line-height:0">${sq}</div>
     <div style="font:900 30px Arial Black,Arial,sans-serif;color:#1F5FA3;letter-spacing:-1px">IMPACT</div>
-    <div style="font:700 13px Arial,sans-serif;color:#B80F0A;margin-bottom:22px">Learning Hub</div>
+    <div style="font:700 13px Arial,sans-serif;color:#B80F0A;margin-bottom:22px">Learning World</div>
     <div style="font-size:34px;margin-bottom:10px">Certificate of Completion</div>
     <div style="font-size:15px;color:#4A5578">This certifies that</div>
     <div style="font-size:36px;margin:12px 0;color:#1855D6">${esc(name)}</div>
@@ -76,7 +76,7 @@ export default function Certificates() {
             <View style={{ backgroundColor: C.white, borderWidth: 3, borderColor: C.blue, padding: 18, marginBottom: 14, alignItems: 'center' }}>
               <View style={{ width: 34, flexDirection: 'row', flexWrap: 'wrap', gap: 2, marginBottom: 6 }}>{MARK.map((m) => <View key={m} style={{ width: 16, height: 16, borderRadius: 2, backgroundColor: m }} />)}</View>
               <Text style={{ fontFamily: F.black, fontSize: 20, color: C.logo, letterSpacing: -1 }}>IMPACT</Text>
-              <Text style={{ fontFamily: F.bold, fontSize: 10, color: C.red, marginBottom: 12 }}>Learning Hub</Text>
+              <Text style={{ fontFamily: F.bold, fontSize: 10, color: C.red, marginBottom: 12 }}>Learning World</Text>
               <Text style={{ fontFamily: F.display, fontSize: 20, color: C.ink, textAlign: 'center' }}>Certificate of Completion</Text>
               <T soft style={{ marginTop: 10, fontSize: 12 }}>This certifies that</T>
               <Text style={{ fontFamily: F.display, fontSize: 24, color: C.blue, marginVertical: 6, textAlign: 'center' }}>{name}</Text>

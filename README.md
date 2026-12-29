@@ -1,6 +1,6 @@
 # IMPACT Learning World
 
-Monorepo for the IMPACT Learning Hub clients.
+Monorepo for the IMPACT Learning World clients.
 
 | Folder | What | Status |
 |---|---|---|

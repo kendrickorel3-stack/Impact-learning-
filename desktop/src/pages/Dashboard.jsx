@@ -110,7 +110,7 @@ export default function Dashboard() {
               <section className="card pad">
                 <h2 style={{ fontSize: 22 }}>Start your first course</h2>
                 <p className="muted">Browse languages, data, technology, laboratory and agriculture courses.</p>
-                <a className="btn" href={siteUrl('/learning-hub.html')} target="_blank" rel="noopener">Browse courses</a>
+                <a className="btn" href={siteUrl('/courses.html')} target="_blank" rel="noopener">Browse courses</a>
               </section>
             )}
 

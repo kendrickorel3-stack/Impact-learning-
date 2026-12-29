@@ -68,7 +68,7 @@ export default function Login() {
           </View>
           <View>
             <Text style={{ fontFamily: F.black, fontSize: 36, color: C.logo, letterSpacing: -1.5, lineHeight: 38 }}>IMPACT</Text>
-            <Text style={{ fontFamily: F.bold, fontSize: 14, color: C.red }}>Learning Hub</Text>
+            <Text style={{ fontFamily: F.bold, fontSize: 14, color: C.red }}>Learning World</Text>
           </View>
         </View>
         <Text accessibilityRole="header" style={{ fontFamily: F.display, fontSize: 28, color: C.ink, marginTop: 28, marginBottom: 6 }}>{isLogin ? 'Welcome back' : 'Join IMPACT'}</Text>

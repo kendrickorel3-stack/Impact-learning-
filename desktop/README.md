@@ -1,4 +1,4 @@
-# IMPACT Learning Hub for Windows
+# IMPACT Learning World for Windows
 
 An installable Windows app (setup wizard, desktop and Start-menu shortcuts, automatic updates) built for large screens, with a design of its own (it is not a stretched copy of the mobile app).
 Electron + Vite + React + Supabase, using the same backend as the website and the mobile app.

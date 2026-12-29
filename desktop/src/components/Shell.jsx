@@ -14,7 +14,7 @@ export function Brand() {
   return (
     <div className="brand">
       <div className="mark" aria-hidden="true">{MARK.map((c) => <span key={c} style={{ background: c }} />)}</div>
-      <div><b>IMPACT</b><small>Learning Hub</small></div>
+      <div><b>IMPACT</b><small>Learning World</small></div>
     </div>
   );
 }

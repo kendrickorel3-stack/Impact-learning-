@@ -1,4 +1,4 @@
-# IMPACT Learning Hub: mobile
+# IMPACT Learning World: mobile
 
 Expo SDK 58 · Expo Router (`src/app/`) · Supabase · native Speak module (STT, read-along, talk).
 

@@ -29,7 +29,7 @@ export default function Courses() {
               </CourseLink>
             );
           })}
-          <a className="btn plain" href={siteUrl('/learning-hub.html')} target="_blank" rel="noopener" style={{ alignSelf: 'flex-start' }}>Browse more courses</a>
+          <a className="btn plain" href={siteUrl('/courses.html')} target="_blank" rel="noopener" style={{ alignSelf: 'flex-start' }}>Browse more courses</a>
         </div>
       )}
     </Shell>

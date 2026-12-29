@@ -21,8 +21,8 @@
     "react-router-dom": "^7.18.7",
     "vite": "^8.4.1"
   },
-  "productName": "IMPACT Learning Hub",
-  "description": "IMPACT Learning Hub for Windows",
+  "productName": "IMPACT Learning World",
+  "description": "IMPACT Learning World for Windows",
   "author": "IMPACT Learning World",
   "main": "electron/main.cjs",
   "dependencies": {
@@ -30,7 +30,7 @@
   },
   "build": {
     "appId": "com.impactlearninghub.desktop",
-    "productName": "IMPACT Learning Hub",
+    "productName": "IMPACT Learning World",
     "copyright": "© IMPACT Learning World",
     "directories": {
       "output": "release",
@@ -60,10 +60,10 @@
       "allowToChangeInstallationDirectory": true,
       "createDesktopShortcut": true,
       "createStartMenuShortcut": true,
-      "shortcutName": "IMPACT Learning Hub",
+      "shortcutName": "IMPACT Learning World",
       "installerIcon": "build/icon.ico",
       "uninstallerIcon": "build/icon.ico",
-      "uninstallDisplayName": "IMPACT Learning Hub",
+      "uninstallDisplayName": "IMPACT Learning World",
       "runAfterFinish": true,
       "deleteAppDataOnUninstall": false
     },

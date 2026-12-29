@@ -50,7 +50,7 @@ export const UpdateBanner = ({ onPress }) => (
 export const BlockedScreen = ({ message, url }) => (
   <View style={{ flex: 1, justifyContent: 'center', padding: 24, backgroundColor: C.paper }}>
     <Text style={{ fontFamily: F.display, fontSize: 26, color: C.ink }}>Update needed</Text>
-    <Text style={{ fontFamily: F.body, fontSize: 15, color: C.soft, marginVertical: 12 }}>{message || 'Please update the IMPACT Learning Hub app to keep learning.'}</Text>
+    <Text style={{ fontFamily: F.body, fontSize: 15, color: C.soft, marginVertical: 12 }}>{message || 'Please update the IMPACT Learning World app to keep learning.'}</Text>
     {!!url && <Button title="Get the update" onPress={() => Linking.openURL(url)} />}
   </View>
 );

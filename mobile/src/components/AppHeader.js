@@ -15,13 +15,13 @@ export default function AppHeader() {
   return (
     <View style={{ paddingTop: top, backgroundColor: C.white, borderBottomWidth: 1, borderBottomColor: C.stone }}>
       <View style={{ height: 56, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingLeft: 16, paddingRight: 8 }}>
-        <Pressable accessibilityLabel="IMPACT Learning Hub, home" onPress={() => router.replace('/')} style={{ flexDirection: 'row', alignItems: 'center' }}>
+        <Pressable accessibilityLabel="IMPACT Learning World, home" onPress={() => router.replace('/')} style={{ flexDirection: 'row', alignItems: 'center' }}>
           <View style={{ width: 26, flexDirection: 'row', flexWrap: 'wrap', gap: 2, marginRight: 9 }}>
             {MARK.map((c) => <View key={c} style={{ width: 12, height: 12, borderRadius: 2, backgroundColor: c }} />)}
           </View>
           <View>
             <Text style={{ fontFamily: F.black, fontSize: 20, color: C.logo, letterSpacing: -1, lineHeight: 22 }}>IMPACT</Text>
-            <Text style={{ fontFamily: F.bold, fontSize: 10, color: C.red }}>Learning Hub</Text>
+            <Text style={{ fontFamily: F.bold, fontSize: 10, color: C.red }}>Learning World</Text>
           </View>
         </Pressable>
         <View style={{ flexDirection: 'row', alignItems: 'center' }}>

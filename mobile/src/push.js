@@ -15,7 +15,7 @@ async function register() {
   if (!Device.isDevice) return;
   if (Platform.OS === 'android') {
     await Notifications.setNotificationChannelAsync('default', {
-      name: 'IMPACT Learning Hub', importance: Notifications.AndroidImportance.MAX, vibrationPattern: [0, 250, 250, 250], lightColor: '#1855D6',
+      name: 'IMPACT Learning World', importance: Notifications.AndroidImportance.MAX, vibrationPattern: [0, 250, 250, 250], lightColor: '#1855D6',
     });
   }
   let { status } = await Notifications.getPermissionsAsync();

@@ -187,7 +187,7 @@ export default function Home() {
 
           {!!catalog?.length && (
             <>
-              <SectionHead title="Popular courses" action="See all" onAction={() => open('/learning-hub.html', 'Courses')} />
+              <SectionHead title="Popular courses" action="See all" onAction={() => open('/courses.html', 'Courses')} />
               <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -16 }} contentContainerStyle={{ paddingHorizontal: 16 }}>
                 {catalog.map((c) => <CourseCard key={c.id} course={c} width={210} onPress={() => open(coursePath(c), c.title)} />)}
               </ScrollView>
