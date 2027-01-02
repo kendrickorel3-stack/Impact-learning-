@@ -25,11 +25,9 @@ Backend: Supabase (shared with impactlearningworld.com). Only the public anon ke
 
 The switch is `PLAY` in `mobile/src/config.js` (set by `EXPO_PUBLIC_STORE=play` in `mobile/eas.json`); it also opens website pages with `store=play`, which hides prices there.
 
-The app ID is `com.impactlearningworld.app`. A new app ID needs a signing key made once, by hand:
-```bash
-cd ~/impact-world/mobile && npx eas-cli@latest build -p android --profile preview
-```
-Answer yes to "Generate a new Android Keystore". After that the cloud builds work by themselves.
+The app ID is `com.impactlearningworld.app`. Its signing key was created by Expo on the first build and is kept there (impact_hub account). Google Play only accepts updates signed with the same key, so never delete it.
+
+For the Google Play file: Actions > Mobile APK (EAS cloud build) > Run workflow > `production`.
 
 PC download: https://github.com/kendrickorel3-stack/Impact-learning-/releases/latest
 
