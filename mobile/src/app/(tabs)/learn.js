@@ -3,6 +3,7 @@ import { ActivityIndicator, FlatList, ScrollView, Text, View } from 'react-nativ
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useAuth } from '../../AuthContext';
 import { BOOKS, LESSONS_PER_BOOK, MODULES_PER_BOOK, fmtPrice, loadLanguagePrograms, loadMyCourses } from '../../data';
+import { PLAY } from '../../config';
 import WebPage from '../../components/WebPage';
 import { tintFor } from '../../components/CourseCard';
 import { Bar, Button, Card, Chip, H, Pill, Segments, T } from '../../components/UI';
@@ -51,7 +52,7 @@ const BOOK_STATE = {
   soon: [C.soft, 'COMING SOON'],
 };
 
-// One book (level) of a language: owned books open, locked books go to payment for that level only.
+// One book (level) of a language: owned books open, locked books go to that level's page.
 function BookCard({ b, onOpen }) {
   const [color, label] = BOOK_STATE[b.state];
   const price = b.course ? fmtPrice(b.course.price) : null;
@@ -73,10 +74,10 @@ function BookCard({ b, onOpen }) {
           <T soft bold style={{ fontSize: 12 }}>{b.pct}%</T>
         </View>
       )}
-      {b.state === 'tutor' && <T soft style={{ fontSize: 12, marginTop: 10 }}>Locked for students ({price}). You can open it free.</T>}
+      {b.state === 'tutor' && <T soft style={{ fontSize: 12, marginTop: 10 }}>Locked for students{price ? ` (${price})` : ''}. You can open it free.</T>}
       {b.state !== 'soon' && (
         <Button style={{ marginTop: 12 }} kind={b.state === 'owned' || b.state === 'tutor' ? 'ghost' : b.state === 'expired' ? 'primary' : 'amber'}
-          title={b.state === 'owned' ? (b.pct ? 'Continue' : 'Start') : b.state === 'tutor' ? 'Open class (tutor access)' : b.state === 'expired' ? 'Renew this level' : `Unlock this level · ${price}`}
+          title={b.state === 'owned' ? (b.pct ? 'Continue' : 'Start') : b.state === 'tutor' ? 'Open class (tutor access)' : PLAY && price !== 'Free' ? 'View this level' : b.state === 'expired' ? 'Renew this level' : `Unlock this level · ${price}`}
           onPress={() => onOpen(b)} />
       )}
     </Card>
@@ -98,7 +99,7 @@ function Languages({ mine, onOpen }) {
       <Card bg={C.ink} style={{ marginBottom: 12 }}>
         <Text style={{ fontFamily: F.display, fontSize: 22, color: '#fff' }}>{lang.language} programme</Text>
         <Text style={{ fontFamily: F.body, fontSize: 13, color: C.mutedOnDark, marginTop: 4 }}>
-          6 books · {6 * MODULES_PER_BOOK} modules · {(6 * LESSONS_PER_BOOK).toLocaleString('en-US')} lessons. Pay for one level at a time.
+          6 books · {6 * MODULES_PER_BOOK} modules · {(6 * LESSONS_PER_BOOK).toLocaleString('en-US')} lessons.{PLAY ? '' : ' Pay for one level at a time.'}
         </Text>
         <View style={{ flexDirection: 'row', marginTop: 12 }}>
           {lang.books.map((b) => (

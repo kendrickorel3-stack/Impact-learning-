@@ -6,6 +6,7 @@ import { supabase } from '../supabase';
 import { useAuth } from '../AuthContext';
 import { loadMyCourses } from '../data';
 import { Button, Card, Chip, H, T } from '../components/UI';
+import { loadBlocks, unblock } from '../blocks';
 import { C, F } from '../theme';
 
 export const ago = (iso) => {
@@ -32,6 +33,7 @@ export default function Community() {
   const [filter, setFilter] = useState('all');
   const [posts, setPosts] = useState(null);
   const [people, setPeople] = useState(new Map());
+  const [blocked, setBlocked] = useState(new Set());
   const [counts, setCounts] = useState({ replies: {}, likes: {} });
   const [refreshing, setRefreshing] = useState(false);
   const [compose, setCompose] = useState(false);
@@ -53,8 +55,9 @@ export default function Community() {
     let q = supabase.from('course_posts').select('*').eq('course_id', cid).neq('kind', 'staff')
       .order('pinned', { ascending: false }).order('created_at', { ascending: false }).limit(40);
     if (filter !== 'all') q = q.eq('kind', filter);
-    const [{ data: rows }, { data: ppl }] = await Promise.all([q, supabase.rpc('course_people', { cid })]);
-    const list = rows || [];
+    const [{ data: rows }, { data: ppl }, blocks] = await Promise.all([q, supabase.rpc('course_people', { cid }), loadBlocks()]);
+    setBlocked(blocks);
+    const list = (rows || []).filter((p) => !blocks.has(p.author_id));
     setPeople(new Map((ppl || []).map((p) => [p.id, p])));
     const ids = list.map((p) => p.id);
     const reps = {}, likes = {};
@@ -81,6 +84,7 @@ export default function Community() {
     setCompose(false); setForm({ kind: 'discussion', title: '', body: '' }); load();
   }
 
+  const blockedHere = [...blocked].filter((id) => people.has(id));
   const header = <Stack.Screen options={{ headerShown: true, title: 'Community', headerTintColor: C.ink, headerStyle: { backgroundColor: C.white } }} />;
   if (!courses) return <>{header}<View style={{ flex: 1, justifyContent: 'center' }}><ActivityIndicator color={C.blue} /></View></>;
   if (!courses.length) return <>{header}<ScrollView contentContainerStyle={{ padding: 16 }}><Card><H size={18}>Join a course first</H><T soft style={{ marginTop: 4 }}>Each course has its own community with classmates and tutors.</T></Card></ScrollView></>;
@@ -97,6 +101,16 @@ export default function Community() {
               <View style={{ flexDirection: 'row', flexWrap: 'wrap' }}>{FILTERS.map(([k, l]) => <Chip key={k} label={k === filter ? `\u2713 ${l}` : l} onPress={() => setFilter(k)} />)}</View>
               {posts === null && <ActivityIndicator color={C.blue} style={{ marginTop: 20 }} />}
             </View>}
+          ListFooterComponent={blockedHere.length ? (
+            <View style={{ marginTop: 8 }}>
+              <T soft style={{ fontSize: 12, marginBottom: 6 }}>People you have blocked</T>
+              {blockedHere.map((id) => (
+                <View key={id} style={{ flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 8 }}>
+                  <T>{people.get(id).full_name || 'Member'}</T>
+                  <Pressable onPress={async () => { if (await unblock(session.user.id, id)) load(); }} hitSlop={10} accessibilityRole="button"><Text style={{ fontFamily: F.bold, fontSize: 13, color: C.blue }}>Unblock</Text></Pressable>
+                </View>
+              ))}
+            </View>) : null}
           ListEmptyComponent={posts ? <Card><T bold>No posts yet</T><T soft style={{ marginTop: 4 }}>Start the conversation with the button below.</T></Card> : null}
           renderItem={({ item: p }) => {
             const a = people.get(p.author_id);

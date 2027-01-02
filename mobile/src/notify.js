@@ -4,6 +4,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { supabase } from './supabase';
 import { useAuth } from './AuthContext';
 import { fmt, loadAnnouncement, loadLive, loadMyCourses } from './data';
+import { PLAY } from './config';
 import { scheduleAuto } from './localReminders';
 
 const Ctx = createContext({ items: [], seen: new Set(), unread: 0, refresh: () => {}, markAllSeen: () => {} });
@@ -26,7 +27,7 @@ async function build(uid) {
     .forEach((s) => out.push({ id: `live-${s.id}`, kind: 'live', title: `Live class: ${s.title || s.course_title}`, body: `${s.course_title} \u00B7 ${fmt(s.starts_at)}`, tab: '/live' }));
   mine.filter((m) => !m.expired && m.daysLeft !== null && m.daysLeft <= 14).forEach((m) => {
     const band = m.daysLeft <= 3 ? 3 : m.daysLeft <= 7 ? 7 : 14;
-    out.push({ id: `exp-${m.course.id}-${band}`, kind: 'access', title: `Access ends in ${m.daysLeft} day${m.daysLeft === 1 ? '' : 's'}`, body: m.course.title, path: `/course.html?slug=${encodeURIComponent(m.course.slug)}`, pathTitle: 'Renew access' });
+    out.push({ id: `exp-${m.course.id}-${band}`, kind: 'access', title: `Access ends in ${m.daysLeft} day${m.daysLeft === 1 ? '' : 's'}`, body: m.course.title, path: `/course.html?slug=${encodeURIComponent(m.course.slug)}`, pathTitle: PLAY ? 'Course' : 'Renew access' });
   });
   subs.forEach((s) => {
     const a = s.assignments || {};

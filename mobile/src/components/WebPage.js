@@ -1,14 +1,14 @@
 import { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, BackHandler, Linking, Text, View } from 'react-native';
+import { ActivityIndicator, Alert, BackHandler, Linking, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import NetInfo from '@react-native-community/netinfo';
 import { WebView } from 'react-native-webview';
 import { supabase } from '../supabase';
-import { SITE } from '../config';
+import { PLAY, SITE } from '../config';
 import { Button } from './UI';
 import { C, F } from '../theme';
 
-const ALLOWED = ['impactlearningworld.com', 'flutterwave.com'];
+const ALLOWED = PLAY ? ['impactlearningworld.com'] : ['impactlearningworld.com', 'flutterwave.com'];
 const allowed = (url) => { try { const h = new URL(url).hostname; return ALLOWED.some((d) => h === d || h.endsWith('.' + d)); } catch { return false; } };
 const host = (url) => { try { return new URL(url).hostname; } catch { return ''; } };
 
@@ -21,6 +21,7 @@ const host = (url) => { try { return new URL(url).hostname; } catch { return '';
 // the system browser exactly as before.
 const PAY_HOST = /(^|\.)flutterwave\.com$/;
 const PAY_DONE = '/payment-return';
+const DELETED = /\/delete-account(\.html)?\?done=1/;   // the site's "account deleted" page
 const Spinner = () => (
   <View style={{ position: 'absolute', top: 0, bottom: 0, left: 0, right: 0, alignItems: 'center', justifyContent: 'center', backgroundColor: C.paper }}>
     <ActivityIndicator color={C.blue} />
@@ -37,12 +38,21 @@ export default function WebPage({ path }) {
   const ref = useRef(null);
   const canGoBack = useRef(false);
   const paying = useRef(false);   // true while the learner is inside checkout
+  const gone = useRef(false);
+
+  // The account no longer exists, so sign this phone out too.
+  function watchDeletion(url) {
+    if (gone.current || !DELETED.test(url || '')) return;
+    gone.current = true;
+    Alert.alert('Account deleted', 'Your account and learning records have been removed.');
+    supabase.auth.signOut({ scope: 'local' });
+  }
 
   useEffect(() => {
     supabase.auth.getSession().then(({ data }) => {
       const s = data.session; if (!s) return;
       const sep = path.includes('?') ? '&' : '?';
-      setUri(`${SITE}${path}${sep}app=1#at=${encodeURIComponent(s.access_token)}&rt=${encodeURIComponent(s.refresh_token)}`);
+      setUri(`${SITE}${path}${sep}app=1${PLAY ? '&store=play' : ''}#at=${encodeURIComponent(s.access_token)}&rt=${encodeURIComponent(s.refresh_token)}`);
     });
   }, [path, run]);
 
@@ -74,13 +84,13 @@ export default function WebPage({ path }) {
       {!online && <View style={{ backgroundColor: C.amber, padding: 6 }}><Text style={{ fontFamily: F.semi, fontSize: 12, color: C.ink, textAlign: 'center' }}>You are offline</Text></View>}
       <WebView ref={ref} key={run} source={{ uri }} style={{ flex: 1, backgroundColor: C.paper }} startInLoadingState domStorageEnabled
         renderLoading={Spinner}
-        onNavigationStateChange={(n) => { canGoBack.current = n.canGoBack; }}
+        onNavigationStateChange={(n) => { canGoBack.current = n.canGoBack; watchDeletion(n.url); }}
         onError={() => setFailed(true)}
         onHttpError={(e) => { if (e.nativeEvent.statusCode >= 500) setFailed(true); }}
         onShouldStartLoadWithRequest={(r) => {
           const url = r.url || '';
           if (url.startsWith('about:')) return true;
-          if (PAY_HOST.test(host(url))) paying.current = true;
+          if (PAY_HOST.test(host(url))) { if (PLAY) return false; paying.current = true; }
           if (paying.current && url.includes(PAY_DONE)) paying.current = false;
           if (paying.current || allowed(url)) return true;
           Linking.openURL(url);

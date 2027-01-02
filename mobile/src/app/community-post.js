@@ -1,11 +1,13 @@
 import { useCallback, useRef, useState } from 'react';
 import { ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { Stack, useFocusEffect, useLocalSearchParams } from 'expo-router';
+import { Stack, useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { supabase } from '../supabase';
 import { useAuth } from '../AuthContext';
 import { Avatar, ago } from './community';
 import { Card, T } from '../components/UI';
+import ReportSheet from '../components/ReportSheet';
+import { askToBlock, canBlock, loadBlocks } from '../blocks';
 import { C, F } from '../theme';
 
 export default function CommunityPost() {
@@ -19,16 +21,19 @@ export default function CommunityPost() {
   const [people, setPeople] = useState(new Map());
   const [text, setText] = useState('');
   const [sending, setSending] = useState(false);
+  const [reporting, setReporting] = useState(null); // { post_id } or { reply_id }
+  const router = useRouter();
   const scroll = useRef(null);
 
   const load = useCallback(async () => {
-    const [p, r, l, ppl] = await Promise.all([
+    const [p, r, l, ppl, blocks] = await Promise.all([
       supabase.from('course_posts').select('*').eq('id', id).maybeSingle(),
       supabase.from('course_replies').select('*').eq('post_id', id).order('created_at', { ascending: true }),
       supabase.from('course_post_likes').select('user_id').eq('post_id', id),
       supabase.rpc('course_people', { cid: course_id }),
+      loadBlocks(),
     ]);
-    setPost(p.data || null); setReplies(r.data || []); setLikes((l.data || []).map((x) => x.user_id));
+    setPost(p.data || null); setReplies((r.data || []).filter((x) => !blocks.has(x.author_id))); setLikes((l.data || []).map((x) => x.user_id));
     setPeople(new Map((ppl.data || []).map((x) => [x.id, x])));
   }, [id, course_id]);
   useFocusEffect(useCallback(() => { load(); }, [load]));
@@ -46,6 +51,16 @@ export default function CommunityPost() {
     setSending(false);
     if (!error) { setText(''); await load(); setTimeout(() => scroll.current?.scrollToEnd({ animated: true }), 150); }
   }
+  async function sendReport(reason) {
+    const { error } = await supabase.from('community_reports').insert({ course_id, ...reporting, reason });
+    return !error;
+  }
+  const actions = (author, target, afterBlock) => (author === uid ? null : (
+    <View style={{ flexDirection: 'row', gap: 20, marginTop: 10 }}>
+      <Pressable onPress={() => setReporting(target)} hitSlop={10} accessibilityRole="button"><Text style={{ fontFamily: F.semi, fontSize: 12, color: C.soft }}>Report</Text></Pressable>
+      {canBlock(people.get(author)) && <Pressable onPress={() => askToBlock(author, people.get(author)?.full_name, afterBlock)} hitSlop={10} accessibilityRole="button"><Text style={{ fontFamily: F.semi, fontSize: 12, color: C.soft }}>Block</Text></Pressable>}
+    </View>
+  ));
   async function markAnswer(rid) { await supabase.rpc('mark_answer', { p_reply: rid }); load(); }
 
   const header = <Stack.Screen options={{ headerShown: true, title: 'Post', headerTintColor: C.ink, headerStyle: { backgroundColor: C.white } }} />;
@@ -69,6 +84,7 @@ export default function CommunityPost() {
             <Pressable onPress={toggleLike} accessibilityRole="button" style={{ flexDirection: 'row', alignItems: 'center', marginTop: 12 }}>
               <Ionicons name={liked ? 'heart' : 'heart-outline'} size={20} color={liked ? C.red : C.soft} /><T soft style={{ marginLeft: 6 }}>{likes.length}</T>
             </Pressable>
+            {actions(post.author_id, { post_id: post.id }, () => router.back())}
           </Card>
           <T bold style={{ marginVertical: 8 }}>{replies.length} repl{replies.length === 1 ? 'y' : 'ies'}</T>
           {replies.map((r) => {
@@ -82,6 +98,7 @@ export default function CommunityPost() {
                 </View>
                 <T>{r.body}</T>
                 {canMark && !r.is_answer && <Pressable onPress={() => markAnswer(r.id)} style={{ marginTop: 8 }}><Text style={{ fontFamily: F.bold, fontSize: 13, color: '#4C8C1F' }}>Mark as best answer</Text></Pressable>}
+                {actions(r.author_id, { reply_id: r.id }, load)}
               </Card>
             );
           })}
@@ -94,6 +111,7 @@ export default function CommunityPost() {
           </Pressable>
         </View>
       </KeyboardAvoidingView>
+      <ReportSheet visible={!!reporting} title={reporting?.post_id ? 'Report this post' : 'Report this reply'} onClose={() => setReporting(null)} send={sendReport} />
     </>
   );
 }

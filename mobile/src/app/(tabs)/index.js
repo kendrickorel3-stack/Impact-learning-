@@ -4,6 +4,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useAuth } from '../../AuthContext';
 import { fmtPrice, loadAnnouncement, loadCatalog, loadLive, loadMyCourses } from '../../data';
+import { PLAY } from '../../config';
 import { loadSpeakStats, speakCourses, DAILY_GOAL } from '../../speak/data';
 import { Bar, Button, Card, DateBlock, H, Pill, SectionHead, T } from '../../components/UI';
 import CourseCard, { Rating, Thumb } from '../../components/CourseCard';
@@ -161,7 +162,7 @@ export default function Home() {
                 <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginVertical: 10 }}><Rating course={featured} /><T bold style={{ fontSize: 16 }}>{fmtPrice(featured.price)}</T></View>
                 <View style={{ flexDirection: 'row', gap: 10 }}>
                   <View style={{ flex: 1 }}><Button kind="ghost" title="Preview" onPress={() => open(coursePath(featured), featured.title)} /></View>
-                  <View style={{ flex: 1 }}><Button title="Enrol" onPress={() => open(coursePath(featured), featured.title)} /></View>
+                  <View style={{ flex: 1 }}><Button title={PLAY && Number(featured.price) > 0 ? 'View course' : 'Enrol'} onPress={() => open(coursePath(featured), featured.title)} /></View>
                 </View>
               </View>
             </Card>

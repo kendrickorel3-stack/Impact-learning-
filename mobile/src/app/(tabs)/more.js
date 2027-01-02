@@ -4,6 +4,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { supabase } from '../../supabase';
 import { useAuth } from '../../AuthContext';
+import { PLAY } from '../../config';
 import { Button, H, T } from '../../components/UI';
 import { C, F, R } from '../../theme';
 
@@ -18,7 +19,12 @@ const GROUPS = [
   ]],
   ['ACCOUNT', [
     ['Reminders', 'Class, access and practice', C.blue, null, '/reminder-settings'],
-    ['Payments and receipts', 'Naira and USD', '#A6472E', '/payments.html'],
+    ...(PLAY ? [] : [['Payments and receipts', 'Naira and USD', '#A6472E', '/payments.html']]),
+  ]],
+  ['PRIVACY', [
+    ['Privacy policy', 'What we collect and why', '#3454D1', '/privacy'],
+    ['Terms of service', 'The rules for using IMPACT', C.teal, '/terms'],
+    ['Delete my account', 'Remove your account and records for ever', C.red, '/delete-account'],
   ]],
 ];
 

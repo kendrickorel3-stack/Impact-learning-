@@ -2,14 +2,14 @@
   "expo": {
     "name": "IMPACT Learning World",
     "slug": "impact-learning-hub",
-    "version": "1.0.0",
+    "version": "1.1.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": "impact",
     "userInterfaceStyle": "automatic",
     "ios": {
       "icon": "./assets/expo.icon",
-      "bundleIdentifier": "com.impactlearninghub.app"
+      "bundleIdentifier": "com.impactlearningworld.app"
     },
     "android": {
       "adaptiveIcon": {
@@ -19,10 +19,15 @@
         "monochromeImage": "./assets/images/android-icon-monochrome.png"
       },
       "predictiveBackGestureEnabled": false,
-      "package": "com.impactlearninghub.app",
+      "package": "com.impactlearningworld.app",
       "permissions": [
         "android.permission.RECORD_AUDIO",
-        "android.permission.MODIFY_AUDIO_SETTINGS",
+        "android.permission.MODIFY_AUDIO_SETTINGS"
+      ],
+      "blockedPermissions": [
+        "android.permission.SYSTEM_ALERT_WINDOW",
+        "android.permission.READ_EXTERNAL_STORAGE",
+        "android.permission.WRITE_EXTERNAL_STORAGE",
         "android.permission.FOREGROUND_SERVICE",
         "android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK"
       ]
@@ -44,7 +49,13 @@
       ],
       "expo-font",
       "expo-status-bar",
-      "expo-audio",
+      [
+        "expo-audio",
+        {
+          "microphonePermission": "IMPACT uses the microphone so you can practise speaking.",
+          "enableBackgroundPlayback": false
+        }
+      ],
       "expo-sharing",
       "expo-video",
       [

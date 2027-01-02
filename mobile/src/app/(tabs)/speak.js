@@ -4,6 +4,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useAuth } from '../../AuthContext';
 import { loadMyCourses } from '../../data';
+import { PLAY } from '../../config';
 import { DAILY_GOAL, LANGUAGES, PERSONA, TIERS, loadSpeakStats, speakCourses } from '../../speak/data';
 import { Button, Card, Chip, H, Ring, SectionHead, T } from '../../components/UI';
 import { C, F, R } from '../../theme';
@@ -50,7 +51,8 @@ export default function Speak() {
           </View>
           <Text style={{ fontFamily: F.display, fontSize: 24, color: C.white }}>Speak with your AI tutor</Text>
           <Text style={{ fontFamily: F.body, fontSize: 14, color: C.mutedOnDark, marginTop: 6, lineHeight: 20 }}>
-            {expired ? 'Your access has ended. Renew your language course to keep practising.'
+            {expired ? (PLAY ? 'Your access to your language course has ended.' : 'Your access has ended. Renew your language course to keep practising.')
+              : PLAY ? 'Speaking practice is included with every language course on your account.'
               : onlyOther ? 'Speaking practice is for language courses. Enrol in a language course to unlock it.'
               : 'Included with every language course. Enrol to unlock it.'}
           </Text>
@@ -60,7 +62,7 @@ export default function Speak() {
             <Ionicons name={ic} size={22} color={C.blue} style={{ marginRight: 12 }} /><T style={{ flex: 1 }}>{t}</T>
           </Card>
         ))}
-        <Button title={expired ? 'Renew my course' : 'See language courses'} style={{ marginTop: 8 }}
+        <Button title={expired && !PLAY ? 'Renew my course' : 'See language courses'} style={{ marginTop: 8 }}
           onPress={() => open(expired ? `/course.html?slug=${encodeURIComponent(expired.course.slug)}` : '/languages.html', 'Languages')} />
       </ScrollView>
     );

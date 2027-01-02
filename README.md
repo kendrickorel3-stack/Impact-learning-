@@ -16,6 +16,21 @@ Backend: Supabase (shared with impactlearningworld.com). Only the public anon ke
 | Windows installer | `desktop/` changes | Builds `IMPACT-Setup-<version>.exe` on Windows; a new version in `desktop/package.json` becomes a GitHub Release, and installed PCs auto-update from it |
 | Mobile APK (EAS) | `mobile/` changes | Starts an Android build on Expo (needs the `EXPO_TOKEN` secret) |
 
+### Two Android versions from one codebase
+
+| EAS profile | For | Payments |
+|---|---|---|
+| `preview` | APK downloaded from our own site | Flutterwave checkout in the web viewer |
+| `production` | Google Play (`.aab`) | None: no prices, checkout or renewal. Google bans outside payment for digital courses, so students pay on the website and study in the app |
+
+The switch is `PLAY` in `mobile/src/config.js` (set by `EXPO_PUBLIC_STORE=play` in `mobile/eas.json`); it also opens website pages with `store=play`, which hides prices there.
+
+The app ID is `com.impactlearningworld.app`. A new app ID needs a signing key made once, by hand:
+```bash
+cd ~/impact-world/mobile && npx eas-cli@latest build -p android --profile preview
+```
+Answer yes to "Generate a new Android Keystore". After that the cloud builds work by themselves.
+
 PC download: https://github.com/kendrickorel3-stack/Impact-learning-/releases/latest
 
 ## Termux

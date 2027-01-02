@@ -1,5 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Notifications from 'expo-notifications';
+import { PLAY } from './config';
 
 // Reminders that are scheduled on the phone itself. They work with no internet and no Firebase,
 // as long as the app was opened recently enough to know about the class or the access date.
@@ -46,7 +47,7 @@ export async function scheduleAuto({ live = [], mine = [], hasSpeak = false }) {
         if (t <= now) continue;
         await Notifications.scheduleNotificationAsync({
           identifier: `${PREFIX}access-${m.course.id}-${before}`,
-          content: { title: before === 1 ? 'Access ends tomorrow' : 'Access ends in 3 days', body: `${m.course.title}: renew to keep your classes and books.`, data: { type: 'access' } },
+          content: { title: before === 1 ? 'Access ends tomorrow' : 'Access ends in 3 days', body: PLAY ? m.course.title : `${m.course.title}: renew to keep your classes and books.`, data: { type: 'access' } },
           trigger: at(t),
         });
       }

@@ -11,6 +11,7 @@ import MicOrb from '../../speak/MicOrb';
 import Karaoke, { activeIndex, splitWords } from '../../speak/Karaoke';
 import { PERSONA } from '../../speak/data';
 import { Button, Card, H, T } from '../../components/UI';
+import ReportSheet from '../../components/ReportSheet';
 import { C, F } from '../../theme';
 
 const MOODS = [['friendly', 'Friendly'], ['calm', 'Calm'], ['playful', 'Playful'], ['coach', 'Coach']];
@@ -43,6 +44,7 @@ export default function Talk() {
   const [recap, setRecap] = useState(null);
   const [err, setErr] = useState(null);
   const [tutorIdx, setTutorIdx] = useState(-1);
+  const [reporting, setReporting] = useState(null); // text of the AI reply being reported
   const speech = useLiveSpeech(language);
   const clip = useClip();
   const scroll = useRef(null);
@@ -126,6 +128,17 @@ export default function Talk() {
     if (state === 'listening') { const t = speech.stop(); handleTurn(t, 'speech'); }
     else if (state === 'tutor') { clip.stop(); }   // skip the rest of her reply and talk
     else if (state === 'paused' || state === 'idle') { setErr(null); listenTurn(); }
+  }
+
+  // Reporting pauses the conversation; tap the microphone to carry on.
+  function startReport(text) {
+    refs.current.state = 'stopped';
+    clip.stop(); speech.stop(); setState('paused'); setReporting(text);
+  }
+  function endReport() { refs.current.state = ''; setReporting(null); }
+  async function sendReport(reason) {
+    const { error } = await supabase.from('ai_reports').insert({ feature: 'speaking', language, reply: String(reporting).slice(0, 2000), reason });
+    return !error;
   }
 
   async function askHint() {
@@ -251,7 +264,10 @@ export default function Talk() {
             const live = k === tutorIdx && clip.playing;
             return (
               <View key={k} style={{ alignSelf: 'flex-start', maxWidth: '90%', marginBottom: 10 }}>
-                <T soft style={{ fontSize: 11, marginBottom: 2 }}>{persona}</T>
+                <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 2 }}>
+                  <T soft style={{ fontSize: 11, marginRight: 10 }}>{persona} {'\u00B7'} AI</T>
+                  <Pressable onPress={() => startReport(m.text)} hitSlop={12} accessibilityRole="button" accessibilityLabel="Report this AI reply"><Ionicons name="flag-outline" size={13} color={C.soft} /></Pressable>
+                </View>
                 <View style={{ backgroundColor: C.white, borderWidth: 1, borderColor: C.stone, borderLeftWidth: 3, borderLeftColor: C.blue, padding: 12, borderRadius: 3 }}>
                   <Karaoke words={w} active={live ? activeIndex(w, clip.t, clip.d) : -1} size={19} />
                   {!!m.hint && <T soft style={{ fontSize: 12, marginTop: 6 }}>{m.hint}</T>}
@@ -302,6 +318,7 @@ export default function Talk() {
           </View>
         </View>
       </View>
+      <ReportSheet visible={!!reporting} title="Report this AI reply" onClose={endReport} send={sendReport} />
     </>
   );
 }

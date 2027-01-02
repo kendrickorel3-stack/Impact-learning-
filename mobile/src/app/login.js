@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { KeyboardAvoidingView, Platform, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
+import { KeyboardAvoidingView, Linking, Platform, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { supabase } from '../supabase';
 import { SITE } from '../config';
@@ -102,6 +102,12 @@ export default function Login() {
             <Text style={{ fontFamily: F.bold, fontSize: 14, color: C.blue }}>{isLogin ? 'Create an account' : 'Log in'}</Text>
           </Pressable>
         </View>
+        <Text style={{ fontFamily: F.body, fontSize: 12, color: C.soft, textAlign: 'center', lineHeight: 18, marginTop: 24 }}>
+          {isLogin ? '' : 'By creating an account you agree to our terms and privacy policy. Under 18? Ask a parent or guardian first.\n'}
+          <Text onPress={() => Linking.openURL(`${SITE}/terms`)} accessibilityRole="link" style={{ fontFamily: F.bold, color: C.blue }}>Terms</Text>
+          {'   \u00B7   '}
+          <Text onPress={() => Linking.openURL(`${SITE}/privacy`)} accessibilityRole="link" style={{ fontFamily: F.bold, color: C.blue }}>Privacy policy</Text>
+        </Text>
       </ScrollView>
     </KeyboardAvoidingView>
   );

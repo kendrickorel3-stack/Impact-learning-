@@ -1,4 +1,5 @@
 import { supabase } from './supabase';
+import { PLAY } from './config';
 
 // Enrolled courses with progress and access state (same logic as the website).
 export async function loadMyCourses(userId) {
@@ -27,7 +28,7 @@ export async function loadMyCourses(userId) {
     return {
       course: c, expired, daysLeft, done: d, total: t, pct: t ? Math.round((d / t) * 100) : 0,
       path: expired ? `/course.html?slug=${q}` : classHub ? `/class.html?course=${q}` : `/learn.html?course=${q}`,
-      cta: expired ? 'Renew' : d ? 'Continue' : 'Start',
+      cta: expired ? (PLAY ? 'View course' : 'Renew') : d ? 'Continue' : 'Start',
     };
   });
 }
@@ -45,7 +46,8 @@ export async function loadLive() {
 
 export const fmt = (iso) => new Date(iso).toLocaleString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
 
-export const fmtPrice = (p) => (Number(p) > 0 ? '\u20A6' + Number(p).toLocaleString('en-US') : 'Free');
+// Paid prices are blank in the Google Play edition (see config.js).
+export const fmtPrice = (p) => (Number(p) > 0 ? (PLAY ? '' : '\u20A6' + Number(p).toLocaleString('en-US')) : 'Free');
 
 // Published courses with average rating (for Home).
 export async function loadCatalog() {
